@@ -1,0 +1,13 @@
+.worktrees/
+.superpowers/
+.private/
+.env
+.env.*
+!.env.example
+data/raw/
+artifacts/
+.ipynb_checkpoints/
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
