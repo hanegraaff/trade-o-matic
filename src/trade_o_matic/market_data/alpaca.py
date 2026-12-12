@@ -17,7 +17,11 @@ from .store import Bar, utc_text
 BARS_URL = "https://data.alpaca.markets/v2/stocks/bars"
 MAX_PER_MINUTE = 180
 RETRY_DELAYS = (1, 2, 4)
-_TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.(\d{1,9}))?(?:Z|[+-]\d{2}:\d{2})", re.ASCII)
+_TIMESTAMP = re.compile(
+    r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.(\d{1,9}))?"
+    r"(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)",
+    re.ASCII,
+)
 
 
 class ProviderError(Exception):

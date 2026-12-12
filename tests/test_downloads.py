@@ -172,6 +172,16 @@ class DownloadTests(unittest.TestCase):
                 self.assertEqual(receipt.unresolved, 26)
                 self.assertEqual(self.prices(), [])
 
+    def test_invalid_offset_is_not_normalized_to_a_target(self):
+        invalid = {**october_bars()[1], "t": "2026-10-05T14:45:00+00:60"}
+        self.fake.respond = lambda call: httpx.Response(200, json=page([october_bars()[0], invalid]))
+        receipt = self.download(request(5, 5))
+        self.assertIsNotNone(receipt.error)
+        self.assertEqual((receipt.added, receipt.unresolved), (0, 26))
+        self.assertEqual(self.prices(), [])
+        coverage = self.store.coverage("NVDA", date(2026, 10, 5), date(2026, 10, 5))
+        self.assertEqual({row.status for row in coverage}, {"unchecked"})
+
     def test_repeated_token_stops_without_finishing_checks(self):
         self.fake.respond = lambda call: httpx.Response(200, json=page(october_bars()[:1], "same"))
         receipt = self.download(request(5, 5))

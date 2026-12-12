@@ -133,7 +133,11 @@ class FirstRunTests(unittest.TestCase):
             subprocess.run([*command, *args], cwd=ROOT, env=environment, check=True, timeout=240)
 
         self.addCleanup(run, fixture, "down", "--remove-orphans")
-        run(compose, "up", "--build", "--detach")
+        with TemporaryDirectory(prefix="tape-deck-context-", dir=ROOT / "src") as directory:
+            marker = Path(directory) / "private.log"
+            marker.write_text("synthetic build context marker")
+            run(compose, "up", "--build", "--detach")
+            run(compose, "exec", "-T", "tape-deck", "test", "!", "-e", f"/app/{marker.relative_to(ROOT)}")
         page = self._open(port)
         self._submit(page, "2026-10-10", "2026-10-11")
         expect(page.get_by_role("status")).to_contain_text("No regular-session bars are due")
