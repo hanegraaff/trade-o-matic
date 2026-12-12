@@ -137,7 +137,7 @@ class FirstRunTests(unittest.TestCase):
             marker = Path(directory) / "private.log"
             marker.write_text("synthetic build context marker")
             run(compose, "up", "--build", "--detach")
-            run(compose, "exec", "-T", "tape-deck", "test", "!", "-e", f"/app/{marker.relative_to(ROOT)}")
+            run(compose, "exec", "-T", "tape-deck", "test", "!", "-e", f"/app/{marker.parent.relative_to(ROOT)}")
         page = self._open(port)
         self._submit(page, "2026-10-10", "2026-10-11")
         expect(page.get_by_role("status")).to_contain_text("No regular-session bars are due")
