@@ -1,0 +1,13 @@
+**
+!pyproject.toml
+!src/
+!src/trade_o_matic/
+!src/trade_o_matic/__init__.py
+!src/trade_o_matic/market_data/
+!src/trade_o_matic/market_data/*.py
+!src/trade_o_matic/market_data/schema.sql
+!apps/
+!apps/tape-deck/
+!apps/tape-deck/Dockerfile
+!apps/tape-deck/main.py
+!apps/tape-deck/download.py

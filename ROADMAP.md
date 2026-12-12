@@ -8,7 +8,7 @@
 
 | Sprint | What you can do at the end | Depends on | Status |
 | --- | --- | --- | --- |
-| [1](#sprint-1) | Download once and safely extend a history | Plan approval | Proposed |
+| [1](#sprint-1) | Download once and safely extend a history | Approved | In review on `codex/tape-deck-sprint-1` |
 | [2](#sprint-2) | See which trading days are usable | 1 | Proposed |
 | [3](#sprint-3) | Fill one gap, a selection or a whole year | 2 | Proposed |
 | [4](#sprint-4) | Inspect the database with SQL | 3 | Proposed |
