@@ -10,7 +10,9 @@ A local market data orchestrator for Python research. Download closed 15-minute 
 
 The download workflow is available now. The coverage, gap repair, SQL and notebook sections preview planned work.
 
-![A year of BTCUSD candles with three missing UTC days and two partial days](docs/images/tape-deck/catalog.png)
+Binance.US Spot trades around the clock, so every full UTC day in the sample expects 96 candles, including weekends and holidays. Green marks complete data, striped amber marks partial data, and coral marks dates with zero saved candles. [Binance.US trading hours](https://www.binance.us/trading-rules)
+
+![A 24/7 BTCUSD coverage calendar with three missing days and two partial days](docs/images/tape-deck/catalog.png)
 
 ### Run the first download
 
