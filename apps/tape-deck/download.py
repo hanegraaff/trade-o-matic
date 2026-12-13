@@ -12,7 +12,7 @@ from trade_o_matic.market_data.downloads import Downloads, Receipt, Request
 
 def _receipt_text(receipt: Receipt) -> str:
     if not receipt.eligible:
-        return "No regular-session bars are due for these dates."
+        return "No closed candles are due for these dates."
 
     lines = []
     if receipt.error:
@@ -22,10 +22,10 @@ def _receipt_text(receipt: Receipt) -> str:
             span = str(days[0]) if len(days) == 1 else f"{days[0]} to {days[-1]}"
             lines.append(f"Unfinished dates within {span}. Download again to resume.")
     elif receipt.unresolved == receipt.eligible:
-        lines.append("Alpaca returned no bars for these dates. You can retry the empty range.")
+        lines.append("Binance.US returned no candles for these dates. You can retry the empty range.")
 
     lines.append(
-        f"{receipt.added:,} bars added · {receipt.already_stored:,} already saved · "
+        f"{receipt.added:,} candles added · {receipt.already_stored:,} already saved · "
         f"{receipt.unresolved:,} missing"
     )
     lines.append(f"{receipt.windows:,} request windows · {receipt.attempts:,} HTTP attempts")
@@ -45,7 +45,7 @@ def show_download(downloads: Downloads, symbol: str | None = None) -> None:
                 return
             if not start.value or not end.value:
                 raise ValueError("Enter a start date and an end date.")
-            request = Request(ticker.value or "", date.fromisoformat(start.value), date.fromisoformat(end.value))
+            request = Request(pair.value or "", date.fromisoformat(start.value), date.fromisoformat(end.value))
             if retry_gaps:
                 if request != empty_range:
                     return
@@ -58,7 +58,7 @@ def show_download(downloads: Downloads, symbol: str | None = None) -> None:
         busy = True
         empty_range = None
         retry.set_visibility(False)
-        for control in (ticker, start, end, download):
+        for control in (pair, start, end, download):
             control.disable()
         status.set_text(f"Checking {request.symbol}…")
         status.set_visibility(True)
@@ -72,27 +72,27 @@ def show_download(downloads: Downloads, symbol: str | None = None) -> None:
                 empty_range = replace(request, retry_gaps=False)
                 retry.set_visibility(True)
         finally:
-            for control in (ticker, start, end, download):
+            for control in (pair, start, end, download):
                 control.enable()
             busy = False
 
     with ui.element("section").classes("download-card").props('aria-label="Download historical prices"'):
         with ui.element("div").classes("download-fields"):
             with ui.column().classes("gap-1"):
-                ui.label("Ticker").classes("field-caption")
-                ticker = ui.input(value=symbol or "").props('outlined dense aria-label="Ticker" maxlength=16')
-                ticker.classes("w-full").on("keydown.enter", lambda: submit())
+                ui.label("Pair").classes("field-caption")
+                pair = ui.input(value=symbol or "").props('outlined dense aria-label="Pair" maxlength=32')
+                pair.classes("w-full").on("keydown.enter", lambda: submit())
             with ui.column().classes("gap-1"):
-                ui.label("Start date").classes("field-caption")
-                start = ui.input().props('type=date outlined dense aria-label="Start date"').classes("w-full")
+                ui.label("Start date (UTC)").classes("field-caption")
+                start = ui.input().props('type=date outlined dense aria-label="Start date (UTC)"').classes("w-full")
             with ui.column().classes("gap-1"):
-                ui.label("End date").classes("field-caption")
-                end = ui.input().props('type=date outlined dense aria-label="End date"').classes("w-full")
+                ui.label("End date (UTC)").classes("field-caption")
+                end = ui.input().props('type=date outlined dense aria-label="End date (UTC)"').classes("w-full")
             download = ui.button("Download", on_click=lambda: submit(), icon="south").props("no-caps unelevated")
             download.classes("download-action")
         status = ui.label().props('role=status aria-live=polite').classes("download-status")
         status.set_visibility(False)
         retry = ui.button("Retry empty range", on_click=lambda: submit(True)).props("no-caps flat")
         retry.set_visibility(False)
-        for control in (ticker, start, end):
+        for control in (pair, start, end):
             control.on_value_change(lambda _: retry.set_visibility(False))

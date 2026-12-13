@@ -1,1 +1,1 @@
-"""Exchange schedules, local prices, and historical data ingestion."""
+"""UTC candle planning, local prices, and historical data ingestion."""

@@ -8,7 +8,7 @@
 
 ## Sprint 2 decisions
 
-Mark chose Binance.US Spot for the project. Sprint 1 delivered the [original download workflow](https://github.com/hanegraaff/trade-o-matic/pull/3). The migration is proposed for Sprint 2. Coverage, repairs, SQL and Jupyter follow in Sprints 3–6. The existing previews illustrate the layout only. Replace their labels, dates and counts with synthetic crypto examples in Sprint 2.
+Mark chose Binance.US Spot for the project. Sprint 1 delivered the [original download workflow](https://github.com/hanegraaff/trade-o-matic/pull/3). Sprint 2 delivers the crypto download workflow. Coverage, repairs, SQL and Jupyter follow in Sprints 3–6. The first-run image shows the download form. The other previews use a synthetic BTCUSD year.
 
 | Choice | Reason |
 | --- | --- |
@@ -110,7 +110,7 @@ Use the [Binance.US public candlestick endpoint](https://docs.binance.us/#get-ca
 2. Subtract saved bars and, for ordinary requests, completed empty checks. Explicit gap actions may retry those checks. Do nothing over the network when nothing is due. Coalesce identical in-flight jobs. Recheck coverage on dequeue.
 3. Group adjacent targets into maximal windows. Consecutive intervals across UTC midnight are adjacent. A saved bar, an unselected day or an excluded empty check breaks a run.
 4. Split each window into successive pages of at most 1,000 slots. Send `GET https://api.binance.us/api/v3/klines` with `symbol`, `interval=15m`, `limit=1000` and UTC millisecond bounds. Set `startTime` to the first open on the page and `endTime` to the last open on that page plus 899,999 milliseconds. Advance by the requested slots even on a short or empty response. Only accept bars for that page. Reject a nonempty page with no matching opens so a repeated response cannot complete an unchecked range. Finish empty checks after **every** page in the window succeeds.
-5. Keep the local limit of 180 attempts per rolling minute or a lower configured cap. Count pages and retries. Respect Binance.US request weight and `X-MBX-USED-WEIGHT-*` headers. On 429 honor `Retry-After` (default one minute when absent). On 418 stop the job and block further requests for the specified wait. Use 5-second connect and 30-second read timeouts. Retry timeouts and 5xx after 1, 2 and 4 seconds. Allow at most three retries per page. Stop on access denial or invalid input without switching sources.
+5. Keep the local limit of 180 attempts per rolling minute or a lower configured cap. Count pages and retries. Use the reported `X-MBX-USED-WEIGHT-1M` count and reserve one weight unit for each attempt, including requests without a response. Allow a full minute to pass after the last report if this exhausts the budget. On 429 honor `Retry-After` (default one minute when absent). On 418 stop the job and block further requests for the specified wait. Use 5-second connect and 30-second read timeouts. Retry timeouts and 5xx after 1, 2 and 4 seconds. Allow at most three retries per page. Stop on access denial or invalid input without switching sources.
 
 | Example from the synthetic year | Target | Calls when each window fits one page |
 | --- | --- | ---: |
@@ -144,7 +144,7 @@ flowchart LR
 | `daily_coverage` | Group by `symbol, date_utc`. Include `stored_bars, expected_bars, status, day_bars, evaluated_at_utc`. |
 | `catalog` | One row per `symbol`. Include `source, market, interval_minutes, requested_start, requested_end, first_bar_utc, last_bar_utc, stored_bars, complete_days, partial_days, missing_days, in_progress_days, last_checked_at_utc, evaluated_at_utc`. |
 
-Use schema version 2 in `binance-us-spot.sqlite3` in the private data directory. Keep the Sprint 1 database intact. Reject an incompatible file supplied explicitly before writing to it. The catalog identifies `Binance.US`, `spot` and 15 minutes. Store decimal prices and fractional base-asset volume as validated decimal text for lossless reads. Use numeric conversion for calculations.
+Sprint 2 provides the `bars` and `coverage` relations. Sprint 3 adds the daily and catalog aggregates. Use schema version 2 with the SQLite application ID `0x54445553` in `binance-us-spot.sqlite3` in the private data directory. Keep the Sprint 1 database intact. Check the SQLite file header before opening an existing database, so recovery of a legacy database stays with its original application. The catalog identifies `Binance.US`, `spot` and 15 minutes. Store decimal prices and fractional base-asset volume as validated decimal text for lossless reads. Use numeric conversion for calculations.
 
 Coverage is a **snapshot** at `evaluated_at_utc`. Extend due slots on catalog open and before planning. A saved bar wins. An absent interval is `unchecked` until successful completion of the window establishes `no_bar`. Both are visible gaps. A checked absence can reflect unavailable history. Never invent a price.
 

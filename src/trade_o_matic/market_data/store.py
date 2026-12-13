@@ -1,24 +1,29 @@
-"""Short SQLite transactions for schedule registration and page checkpoints."""
+"""Short SQLite transactions for UTC coverage registration and page checkpoints."""
 
 from collections.abc import Iterable, Sequence
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, timezone
 from importlib.resources import files
 from pathlib import Path
 import sqlite3
 
-from .schedule import CALENDAR_VERSION, Slot
+from .schedule import Slot
+
+DATABASE_NAME = "binance-us-spot.sqlite3"
+APPLICATION_ID = 0x54445553  # TDUS
+SCHEMA_VERSION = 2
+UNSUPPORTED_DATABASE = "This database uses an unsupported tape-deck schema version."
 
 
 @dataclass(frozen=True, slots=True)
 class Bar:
     timestamp_utc: datetime
-    open: float
-    high: float
-    low: float
-    close: float
-    volume: int
+    open: str
+    high: str
+    low: str
+    close: str
+    volume: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,18 +34,38 @@ class Coverage:
 
 
 def utc_text(value: datetime) -> str:
-    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    return value.astimezone(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
 
 
 class Store:
     def __init__(self, path: Path):
         self.path = path
+        # SQLite may replay a hot journal on its first read. Check the on-disk
+        # identity before giving it access to an existing database.
+        try:
+            with path.open("rb") as file:
+                header = file.read(100)
+        except FileNotFoundError:
+            header = b""
+        if header and not (
+            len(header) == 100
+            and header.startswith(b"SQLite format 3\x00")
+            and int.from_bytes(header[60:64], "big") == SCHEMA_VERSION
+            and int.from_bytes(header[68:72], "big") == APPLICATION_ID
+        ):
+            raise RuntimeError(UNSUPPORTED_DATABASE)
+
         with self._connect() as db:
-            version = db.execute("PRAGMA user_version").fetchone()[0]
-            if version == 0:
+            application, version, has_schema = db.execute(
+                """
+                SELECT application_id, user_version, EXISTS (SELECT 1 FROM sqlite_schema)
+                FROM pragma_application_id(), pragma_user_version()
+                """
+            ).fetchone()
+            if (application, version, has_schema) == (0, 0, 0):
                 db.executescript(files(__package__).joinpath("schema.sql").read_text(encoding="utf-8"))
-            elif version != 1:
-                raise RuntimeError("This database uses an unsupported tape-deck schema version.")
+            elif (application, version, has_schema) != (APPLICATION_ID, SCHEMA_VERSION, 1):
+                raise RuntimeError(UNSUPPORTED_DATABASE)
 
     @contextmanager
     def _connect(self):
@@ -62,13 +87,13 @@ class Store:
             )
             db.executemany(
                 """
-                INSERT INTO expected_slots (symbol, timestamp_utc, session_date, time_et, session_bars, calendar_version)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO expected_slots (symbol, timestamp_utc, date_utc, time_utc)
+                VALUES (?, ?, ?, ?)
                 ON CONFLICT(symbol, timestamp_utc) DO NOTHING
                 """,
                 (
-                    (symbol, utc_text(slot.timestamp_utc), slot.session_date.isoformat(),
-                     slot.time_et.isoformat(), slot.session_bars, CALENDAR_VERSION)
+                    (symbol, utc_text(slot.timestamp_utc), slot.date_utc.isoformat(),
+                     slot.time_utc.isoformat())
                     for slot in slots
                 ),
             )
@@ -77,18 +102,16 @@ class Store:
         with self._connect() as db:
             rows = db.execute(
                 """
-                SELECT c.timestamp_utc, c.session_date, c.time_et, e.session_bars, c.status, c.checked_at_utc
-                FROM coverage AS c
-                JOIN expected_slots AS e USING (symbol, timestamp_utc)
-                WHERE c.symbol = ? AND c.session_date BETWEEN ? AND ?
-                ORDER BY c.timestamp_utc
+                SELECT timestamp_utc, status, checked_at_utc
+                FROM coverage
+                WHERE symbol = ? AND date_utc BETWEEN ? AND ?
+                ORDER BY timestamp_utc
                 """,
                 (symbol, start.isoformat(), end.isoformat()),
             ).fetchall()
         return [
-            Coverage(Slot(datetime.fromisoformat(stamp), date.fromisoformat(day), time.fromisoformat(local), total),
-                     status, datetime.fromisoformat(checked) if checked else None)
-            for stamp, day, local, total, status, checked in rows
+            Coverage(Slot(datetime.fromisoformat(stamp)), status, datetime.fromisoformat(checked) if checked else None)
+            for stamp, status, checked in rows
         ]
 
     def save_page(self, symbol: str, bars: Sequence[Bar], slots: dict[datetime, Slot], now: datetime) -> int:
@@ -103,7 +126,7 @@ class Store:
                     INSERT INTO bars VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(symbol, timestamp_utc) DO NOTHING
                     """,
-                    (symbol, stamp, slot.session_date.isoformat(), slot.time_et.isoformat(),
+                    (symbol, stamp, slot.date_utc.isoformat(), slot.time_utc.isoformat(),
                      bar.open, bar.high, bar.low, bar.close, bar.volume, checked),
                 ).rowcount
                 if inserted:

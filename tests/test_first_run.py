@@ -17,7 +17,7 @@ from urllib.request import urlopen
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-FIXTURE = Path(__file__).with_name("fake_alpaca.py")
+FIXTURE = Path(__file__).with_name("fake_binance_us.py")
 
 
 class FirstRunTests(unittest.TestCase):
@@ -25,7 +25,7 @@ class FirstRunTests(unittest.TestCase):
         self.directory = Path(self.enterContext(TemporaryDirectory()))
         self.data = self.directory / "data"
         self.data.mkdir()
-        self.database = self.data / "prices.sqlite3"
+        self.database = self.data / "binance-us-spot.sqlite3"
         self.calls = self.data / "calls.jsonl"
         browser = self.enterContext(sync_playwright()).chromium.launch()
         self.addCleanup(browser.close)
@@ -49,10 +49,10 @@ class FirstRunTests(unittest.TestCase):
         page.wait_for_function("() => window.did_handshake === true")
         return page
 
-    def _submit(self, page, start, end, ticker="NVDA"):
-        page.get_by_label("Ticker", exact=True).fill(ticker)
-        page.get_by_label("Start date", exact=True).fill(start)
-        page.get_by_label("End date", exact=True).fill(end)
+    def _submit(self, page, start, end, pair="BTCUSD"):
+        page.get_by_label("Pair", exact=True).fill(pair)
+        page.get_by_label("Start date (UTC)", exact=True).fill(start)
+        page.get_by_label("End date (UTC)", exact=True).fill(end)
         page.get_by_role("button", name="Download", exact=True).click()
 
     def _recorded(self):
@@ -60,7 +60,7 @@ class FirstRunTests(unittest.TestCase):
 
     def _prices(self):
         with closing(sqlite3.connect(self.database)) as db:
-            return db.execute("SELECT * FROM bars ORDER BY timestamp_utc").fetchall()
+            return db.execute("SELECT * FROM bars WHERE symbol = 'BTCUSD' ORDER BY timestamp_utc").fetchall()
 
     def test_first_run(self):
         port = _available_port()
@@ -74,48 +74,54 @@ class FirstRunTests(unittest.TestCase):
         page = self._open(port, server, log)
         expect(page.locator("input:visible, button:visible, a[href]:visible")).to_have_count(4)
 
-        self._submit(page, "2026-10-10", "2026-10-11")
-        expect(page.get_by_role("status")).to_contain_text("No regular-session bars are due")
+        self._submit(page, "2026-12-14", "2026-12-15")
+        expect(page.get_by_role("status")).to_contain_text("No closed candles are due")
         self.assertEqual(self._recorded(), [])
 
-        self._submit(page, "2026-10-05", "2026-10-07", ticker="FAIL")
-        expect(page.get_by_role("status")).to_contain_text("Alpaca rejected the data credential")
-        expect(page.get_by_label("Ticker", exact=True)).to_have_value("FAIL")
-        expect(page.get_by_label("Start date", exact=True)).to_have_value("2026-10-05")
-        expect(page.get_by_label("End date", exact=True)).to_have_value("2026-10-07")
+        self._submit(page, "2026-10-10", "2026-10-11", pair="ETHUSD")
+        expect(page.get_by_role("status")).to_contain_text("192 candles added")
+        self.assertEqual(self._recorded()[-1]["symbol"], "ETHUSD")
+
+        self._submit(page, "2026-10-05", "2026-10-07", pair="FAIL")
+        expect(page.get_by_role("status")).to_contain_text("Binance.US denied access")
+        expect(page.get_by_label("Pair", exact=True)).to_have_value("FAIL")
+        expect(page.get_by_label("Start date (UTC)", exact=True)).to_have_value("2026-10-05")
+        expect(page.get_by_label("End date (UTC)", exact=True)).to_have_value("2026-10-07")
 
         self._submit(page, "2026-10-05", "2026-10-07")
-        expect(page.get_by_role("status")).to_contain_text("78 bars added")
+        expect(page.get_by_role("status")).to_contain_text("288 candles added")
         saved = self._prices()
-        self.assertEqual(len(saved), 78)
+        self.assertEqual(len(saved), 288)
 
         self._submit(page, "2026-10-06", "2026-10-09")
-        expect(page.get_by_role("status")).to_contain_text("52 bars added")
-        self.assertEqual(self._recorded()[-1]["start"], "2026-10-08T13:30:00Z")
-        self.assertEqual(self._prices()[:78], saved)
+        expect(page.get_by_role("status")).to_contain_text("192 candles added")
+        self.assertEqual(self._recorded()[-1]["startTime"], "1791417600000")
+        self.assertEqual(self._prices()[:288], saved)
 
         self._submit(page, "2026-10-05", "2026-10-09")
-        expect(page.get_by_role("status")).to_contain_text("130 already saved")
+        expect(page.get_by_role("status")).to_contain_text("480 already saved")
         expect(page.get_by_role("status")).to_contain_text("0 HTTP attempts")
-        self.assertEqual(len(self._recorded()), 3)
+        self.assertEqual(len(self._recorded()), 4)
 
-        self._submit(page, "2026-10-05", "2026-10-05", ticker="EMPTY")
-        expect(page.get_by_role("status")).to_contain_text("Alpaca returned no bars")
-        self._submit(page, "2026-10-05", "2026-10-05", ticker="EMPTY")
+        self._submit(page, "2026-10-05", "2026-10-05", pair="EMPTY")
+        expect(page.get_by_role("status")).to_contain_text("Binance.US returned no candles")
+        self._submit(page, "2026-10-05", "2026-10-05", pair="EMPTY")
         expect(page.get_by_role("status")).to_contain_text("0 HTTP attempts")
         page.get_by_role("button", name="Retry empty range").click()
-        expect(page.get_by_role("status")).to_contain_text("26 bars added")
-        self.assertEqual(len(self._recorded()), 5)
+        expect(page.get_by_role("status")).to_contain_text("96 candles added")
+        self.assertEqual(len(self._recorded()), 6)
 
     @unittest.skipUnless(os.environ.get("TAPE_DECK_TEST_DOCKER") == "1", "enable with TAPE_DECK_TEST_DOCKER=1")
     def test_recreate_container(self):
         port = _available_port()
-        secret = self.directory / "empty-token"
-        secret.touch(mode=0o600)
+        previous = self.data / "prices.sqlite3"
+        with closing(sqlite3.connect(previous)) as db, db:
+            db.executescript("CREATE TABLE bars (symbol TEXT); INSERT INTO bars VALUES ('OLD'); PRAGMA user_version = 1;")
+        previous_bytes = previous.read_bytes()
         fixture_compose = self.directory / "fixture.json"
         fixture_compose.write_text(json.dumps({"services": {"tape-deck": {
-            "command": ["python", "/test-fixture/fake_alpaca.py", "/data", "8080"],
-            "volumes": [f"{FIXTURE}:/test-fixture/fake_alpaca.py:ro"],
+            "command": ["python", "/test-fixture/fake_binance_us.py", "/data", "8080"],
+            "volumes": [f"{FIXTURE}:/test-fixture/fake_binance_us.py:ro"],
         }}}))
         project = "tape-deck-test-" + self.directory.name.lower()
         compose = ["docker", "compose", "-p", project, "-f", "compose.yaml"]
@@ -124,7 +130,6 @@ class FirstRunTests(unittest.TestCase):
             **os.environ,
             "TAPE_DECK_PORT": str(port),
             "TAPE_DECK_DATA_DIR": str(self.data),
-            "TAPE_DECK_TOKEN_FILE": str(secret),
             "TAPE_DECK_UID": str(os.getuid()),
             "TAPE_DECK_GID": str(os.getgid()),
         }
@@ -139,28 +144,32 @@ class FirstRunTests(unittest.TestCase):
             run(compose, "up", "--build", "--detach")
             run(compose, "exec", "-T", "tape-deck", "test", "!", "-e", f"/app/{marker.parent.relative_to(ROOT)}")
         page = self._open(port)
-        self._submit(page, "2026-10-10", "2026-10-11")
-        expect(page.get_by_role("status")).to_contain_text("No regular-session bars are due")
+        self._submit(page, "9999-10-10", "9999-10-11")
+        expect(page.get_by_role("status")).to_contain_text("No closed candles are due")
         page.close()
 
         run(fixture, "up", "--detach", "--force-recreate")
         page = self._open(port)
+        self._submit(page, "2026-10-10", "2026-10-11", pair="ETHUSD")
+        expect(page.get_by_role("status")).to_contain_text("192 candles added")
         self._submit(page, "2026-10-05", "2026-10-07")
-        expect(page.get_by_role("status")).to_contain_text("78 bars added")
+        expect(page.get_by_role("status")).to_contain_text("288 candles added")
         self._submit(page, "2026-10-06", "2026-10-09")
-        expect(page.get_by_role("status")).to_contain_text("52 bars added")
+        expect(page.get_by_role("status")).to_contain_text("192 candles added")
         page.close()
         saved = self._prices()
-        self.assertEqual(len(saved), 130)
-        self.assertEqual(len({row[:2] for row in saved}), 130)
-        self.assertEqual(len(self._recorded()), 2)
+        self.assertEqual(len(saved), 480)
+        self.assertEqual(len({row[:2] for row in saved}), 480)
+        self.assertEqual({row[8] for row in saved}, {"0.00000001"})
+        self.assertEqual(len(self._recorded()), 3)
 
         run(fixture, "up", "--detach", "--force-recreate")
         page = self._open(port)
         self._submit(page, "2026-10-05", "2026-10-09")
-        expect(page.get_by_role("status")).to_contain_text("130 already saved")
-        self.assertEqual(len(self._recorded()), 2)
+        expect(page.get_by_role("status")).to_contain_text("480 already saved")
+        self.assertEqual(len(self._recorded()), 3)
         self.assertEqual(self._prices(), saved)
+        self.assertEqual(previous.read_bytes(), previous_bytes)
 
 
 def _available_port():

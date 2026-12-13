@@ -1,4 +1,4 @@
-"""Group targets without crossing a regular-session slot outside the target set."""
+"""Group adjacent UTC targets into bounded request windows."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -18,16 +18,17 @@ def plan(slots: Sequence[Slot], targets: set[datetime]) -> list[Window]:
     windows = []
     run = []
     for slot in slots:
-        if slot.timestamp_utc in targets:
-            run.append(slot.timestamp_utc)
-        elif run:
+        stamp = slot.timestamp_utc
+        if run and (stamp not in targets or stamp - run[-1] != BAR_INTERVAL):
             windows.append(_window(run))
             run = []
+        if stamp in targets:
+            run.append(stamp)
     if run:
         windows.append(_window(run))
     return windows
 
 
 def _window(run: list[datetime]) -> Window:
-    end = run[-1] + BAR_INTERVAL - timedelta(microseconds=1)
+    end = run[-1] + BAR_INTERVAL - timedelta(milliseconds=1)
     return Window(run[0], end, frozenset(run))

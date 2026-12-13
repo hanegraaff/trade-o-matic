@@ -9,7 +9,7 @@
 | Sprint | What you can do at the end | Depends on | Status |
 | --- | --- | --- | --- |
 | [1](#sprint-1) | Download once and safely extend a history | — | Merged · [PR #3 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/3) |
-| [2](#sprint-2) | **Download 24/7 crypto history from Binance.US Spot** | 1 | **Next** · proposed for review |
+| [2](#sprint-2) | **Download 24/7 crypto history from Binance.US Spot** | 1 | In review on `codex/tape-deck-sprint-2` · [PR #5 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/5) |
 | [3](#sprint-3) | See which days are usable | 2 | Proposed |
 | [4](#sprint-4) | Fill one gap, a selection or a whole year | 3 | Proposed |
 | [5](#sprint-5) | Inspect the database with SQL | 4 | Proposed |
@@ -25,7 +25,7 @@ The local Docker app, planner, single writer and private SQLite store shipped in
 
 ### Switch the project to crypto and Binance.US Spot
 
-Replace the previous market and provider everywhere before building the coverage screen. Keep the same local download workflow, storage protections, request budget, review process and research boundaries. This sprint covers historical market data only.
+Deliver the Binance.US Spot download workflow before building the coverage screen. Keep the same local download workflow, storage protections, request budget, review process and research boundaries. This sprint covers historical market data only.
 
 - **Code and tests** — Use trading pairs, UTC days and fractional volumes throughout the UI, planner, downloader, database, fixtures and browser tests.
 - **Configuration** — Replace the provider module in the Docker build, remove obsolete dependencies and secret mounts, and verify Compose and CI with no exchange credentials.

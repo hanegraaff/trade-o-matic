@@ -18,7 +18,7 @@ Choose the entry point from the request and investigation record. The coordinato
 
 Use `research/<objective-id>/charter.md` for public-safe work. Copy the charter template there. Keep run records in that investigation's `runs/<run-id>.md`, clean notebook source alongside the charter, and a concise final `report.md`. Put confidential investigations and restricted inputs/outputs in approved private storage. Use public pointers or hashes only when disclosure is permitted. Look up the existing objective before starting a new one. Missing charter, approval or data is a specific blocker to execution.
 
-Mark approves the objective, admissible scope and budget. Record the approval reference, economic mechanism, mathematical or algorithmic signal, universe, decision/fill times, portfolio rules, benchmark and falsifier. Predeclare the chronological splits, primary metrics, evaluation tolerances and costs before confirmation. Select asset-specific assumptions. For example, evaluate corporate actions and delistings for equities or rolls and multipliers for futures. Specify the input's as-of time and vintage, including revisions.
+Mark approves the objective, admissible scope and budget. Record the approval reference, economic mechanism, mathematical or algorithmic signal, universe, decision/fill times, portfolio rules, benchmark and falsifier. Predeclare the chronological splits, primary metrics, evaluation tolerances and costs before confirmation. Select asset-specific assumptions. For example, evaluate pair listings and delistings, quote-asset conversion, exchange interruptions and venue-specific fees for crypto spot. Specify the input's as-of time and vintage, including revisions.
 
 ## Execute within scope
 

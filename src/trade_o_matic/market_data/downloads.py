@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 import re
 from threading import Lock
 
-from .alpaca import Alpaca, ProviderError
+from .binance_us import BinanceUS, ProviderError
 from .planner import plan
 from .schedule import eligible_slots, validate_range
 from .store import Store
@@ -22,8 +22,8 @@ class Request:
 
     def __post_init__(self):
         symbol = self.symbol.strip()
-        if not re.fullmatch(r"[A-Z0-9]+(?:[.-][A-Z0-9]+)*", symbol, re.IGNORECASE | re.ASCII) or len(symbol) > 16:
-            raise ValueError("Enter one U.S. stock or ETF ticker, such as NVDA.")
+        if not re.fullmatch(r"[A-Za-z0-9]{1,32}", symbol):
+            raise ValueError("Enter one Binance.US Spot pair, such as BTCUSD.")
         object.__setattr__(self, "symbol", symbol.upper())
         validate_range(self.start, self.end)
         if self.dates is not None:
@@ -47,9 +47,9 @@ class Receipt:
 
 
 class Downloads:
-    def __init__(self, store: Store, alpaca: Alpaca, *, now=lambda: datetime.now(timezone.utc)):
+    def __init__(self, store: Store, provider: BinanceUS, *, now=lambda: datetime.now(timezone.utc)):
         self.store = store
-        self.alpaca = alpaca
+        self.provider = provider
         self.now = now
         self._queue = ThreadPoolExecutor(max_workers=1, thread_name_prefix="downloads")
         self._lock = Lock()
@@ -78,7 +78,7 @@ class Downloads:
         slots = eligible_slots(start, end, now)
         selected = {
             slot.timestamp_utc: slot for slot in slots
-            if request.dates is None or slot.session_date in request.dates
+            if request.dates is None or slot.date_utc in request.dates
         }
         self.store.register(symbol, start, end, slots, now)
         coverage = [
@@ -90,13 +90,13 @@ class Downloads:
             row.slot.timestamp_utc for row in coverage
             if row.status == "unchecked" or (row.status == "no_bar" and request.retry_gaps)
         }
-        attempts_before = self.alpaca.attempts
+        attempts_before = self.provider.attempts
         downloaded = returned = windows = 0
         error = None
         try:
             for window in plan(slots, targets):
                 windows += 1
-                for page in self.alpaca.pages(symbol, window):
+                for page in self.provider.pages(symbol, window):
                     returned += page.returned_rows
                     downloaded += self.store.save_page(symbol, page.bars, selected, self.now())
                 self.store.finish_window(symbol, window.targets, self.now())
@@ -104,8 +104,8 @@ class Downloads:
             error = str(failure)
 
         unchecked_days = tuple(sorted({
-            row.slot.session_date for row in self.store.coverage(symbol, start, end)
+            row.slot.date_utc for row in self.store.coverage(symbol, start, end)
             if row.slot.timestamp_utc in selected and row.status == "unchecked"
         })) if error else ()
-        return Receipt(len(selected), windows, self.alpaca.attempts - attempts_before, returned, downloaded,
+        return Receipt(len(selected), windows, self.provider.attempts - attempts_before, returned, downloaded,
                        already_stored, len(selected) - already_stored - downloaded, unchecked_days, error)
