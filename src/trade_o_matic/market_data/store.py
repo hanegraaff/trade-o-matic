@@ -18,6 +18,7 @@ UNSUPPORTED_DATABASE = "This database uses an unsupported tape-deck schema versi
 
 @dataclass(frozen=True, slots=True)
 class Bar:
+    """A candle with a UTC opening time and exact decimal text for prices and volume."""
     timestamp_utc: datetime
     open: str
     high: str
@@ -28,17 +29,26 @@ class Bar:
 
 @dataclass(frozen=True, slots=True)
 class Coverage:
+    """The stored, unchecked, or checked-empty state of one candle slot."""
     slot: Slot
     status: str
     checked_at_utc: datetime | None
 
 
 def utc_text(value: datetime) -> str:
+    """Format a timestamp as a UTC ISO 8601 string with fixed microsecond precision."""
     return value.astimezone(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
 
 
 class Store:
+    """Keep candle prices and coverage in a versioned local SQLite database."""
+
     def __init__(self, path: Path):
+        """Open or initialize a Binance.US database at the supplied path.
+
+        Raise RuntimeError for an incompatible file before SQLite can replay its
+        rollback journal.
+        """
         self.path = path
         # SQLite may replay a hot journal on its first read. Check the on-disk
         # identity before giving it access to an existing database.
@@ -69,11 +79,13 @@ class Store:
 
     @contextmanager
     def _connect(self):
+        """Open a short-lived connection that commits or rolls back the block and then closes."""
         with closing(sqlite3.connect(self.path, timeout=5)) as db, db:
             db.execute("PRAGMA foreign_keys = ON")
             yield db
 
     def register(self, symbol: str, start: date, end: date, slots: Sequence[Slot], now: datetime) -> None:
+        """Extend the requested range and record eligible slots, preserving existing checks."""
         with self._connect() as db:
             db.execute(
                 """
@@ -99,6 +111,7 @@ class Store:
             )
 
     def coverage(self, symbol: str, start: date, end: date) -> list[Coverage]:
+        """Return one pair's coverage in chronological order for inclusive UTC dates."""
         with self._connect() as db:
             rows = db.execute(
                 """
@@ -115,6 +128,10 @@ class Store:
         ]
 
     def save_page(self, symbol: str, bars: Sequence[Bar], slots: dict[datetime, Slot], now: datetime) -> int:
+        """Insert new candles and their check timestamps in one transaction.
+
+        Preserve previously saved candles and return the number of rows inserted.
+        """
         saved = 0
         checked = utc_text(now)
         with self._connect() as db:
@@ -138,6 +155,7 @@ class Store:
         return saved
 
     def finish_window(self, symbol: str, targets: Iterable[datetime], now: datetime) -> None:
+        """Mark remaining empty target slots as checked after a full window succeeds."""
         checked = utc_text(now)
         with self._connect() as db:
             db.executemany(

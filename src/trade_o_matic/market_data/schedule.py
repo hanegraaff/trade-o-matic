@@ -10,22 +10,27 @@ FIRST_DATE = date(2017, 1, 1)
 
 @dataclass(frozen=True, slots=True)
 class Slot:
+    """A 15-minute candle slot identified by its opening time in UTC."""
     timestamp_utc: datetime
 
     @property
     def date_utc(self) -> date:
+        """Return the UTC date on which the candle opens."""
         return self.timestamp_utc.date()
 
     @property
     def time_utc(self) -> time:
+        """Return the candle's opening time of day in UTC."""
         return self.timestamp_utc.time()
 
     @property
     def day_bars(self) -> int:
+        """Return the 96 candle slots in a full UTC day."""
         return DAY_BARS
 
 
 def validate_range(start: date, end: date) -> None:
+    """Raise ValueError for non-date inputs, reversed dates, or a start before 2017."""
     if type(start) is not date or type(end) is not date:
         raise ValueError("Enter valid start and end dates.")
     if start > end:
@@ -35,6 +40,11 @@ def validate_range(start: date, end: date) -> None:
 
 
 def eligible_slots(start: date, end: date, now: datetime) -> tuple[Slot, ...]:
+    """Return closed 15-minute slots within the inclusive UTC date range.
+
+    Use the supplied timezone-aware evaluation time. A slot is eligible as soon
+    as its candle closes, and a future-only range returns an empty tuple.
+    """
     validate_range(start, end)
     if now.utcoffset() is None:
         raise ValueError("The evaluation time must include a time zone.")

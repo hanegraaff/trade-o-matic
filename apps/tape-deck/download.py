@@ -11,6 +11,7 @@ from trade_o_matic.market_data.downloads import Downloads, Receipt, Request
 
 
 def _receipt_text(receipt: Receipt) -> str:
+    """Summarize the download result, including any dates that can be resumed."""
     if not receipt.eligible:
         return "No closed candles are due for these dates."
 
@@ -33,10 +34,16 @@ def _receipt_text(receipt: Receipt) -> str:
 
 
 def show_download(downloads: Downloads, symbol: str | None = None) -> None:
+    """Build an interactive download form, optionally prefilled with a pair."""
     busy = False
     empty_range = None
 
     async def submit(retry_gaps=False):
+        """Validate the form, queue the request, and display its result.
+
+        An explicit retry applies only to the same range that previously came back
+        empty. The download can finish even if the browser stops waiting for it.
+        """
         nonlocal busy, empty_range
         if busy:
             return

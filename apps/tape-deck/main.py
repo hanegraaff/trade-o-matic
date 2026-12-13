@@ -56,8 +56,10 @@ STYLES = """
 
 
 def run(downloads: Downloads, *, port: int = 8080) -> None:
+    """Start the NiceGUI server with the supplied download service and port."""
     @ui.page("/")
     def index():
+        """Render the app header and download form for the current browser session."""
         ui.colors(primary="#10694f")
         ui.add_css(STYLES)
         with ui.element("header").classes("masthead"):
@@ -68,6 +70,7 @@ def run(downloads: Downloads, *, port: int = 8080) -> None:
         show_download(downloads)
 
     def close():
+        """Close the download worker before releasing the exchange client."""
         downloads.close()
         downloads.provider.close()
 
@@ -77,6 +80,7 @@ def run(downloads: Downloads, *, port: int = 8080) -> None:
 
 
 def main() -> None:
+    """Read app settings, open the SQLite store, and start the local server."""
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
     rate = int(os.environ.get("TAPE_DECK_RATE_LIMIT", "180"))

@@ -21,7 +21,10 @@ FIXTURE = Path(__file__).with_name("fake_binance_us.py")
 
 
 class FirstRunTests(unittest.TestCase):
+    """Exercise the real local web app with Chromium and a synthetic exchange."""
+
     def setUp(self):
+        """Create temporary data paths and a browser for one acceptance test."""
         self.directory = Path(self.enterContext(TemporaryDirectory()))
         self.data = self.directory / "data"
         self.data.mkdir()
@@ -32,6 +35,7 @@ class FirstRunTests(unittest.TestCase):
         self.browser = browser
 
     def _open(self, port, process=None, log=None):
+        """Wait for the server and browser handshake, then return the loaded page."""
         url = f"http://127.0.0.1:{port}"
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
@@ -50,19 +54,23 @@ class FirstRunTests(unittest.TestCase):
         return page
 
     def _submit(self, page, start, end, pair="BTCUSD"):
+        """Fill the pair and UTC date fields and submit the download form."""
         page.get_by_label("Pair", exact=True).fill(pair)
         page.get_by_label("Start date (UTC)", exact=True).fill(start)
         page.get_by_label("End date (UTC)", exact=True).fill(end)
         page.get_by_role("button", name="Download", exact=True).click()
 
     def _recorded(self):
+        """Read the exchange fixture's recorded request parameters in order."""
         return [json.loads(line) for line in self.calls.read_text().splitlines()] if self.calls.exists() else []
 
     def _prices(self):
+        """Read stored BTCUSD rows in chronological order from the fixture database."""
         with closing(sqlite3.connect(self.database)) as db:
             return db.execute("SELECT * FROM bars WHERE symbol = 'BTCUSD' ORDER BY timestamp_utc").fetchall()
 
     def test_first_run(self):
+        """Verify form controls, downloads, overlaps, and an explicit empty-range retry."""
         port = _available_port()
         log = self.directory / "app.log"
         with log.open("w") as output:
@@ -113,6 +121,7 @@ class FirstRunTests(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("TAPE_DECK_TEST_DOCKER") == "1", "enable with TAPE_DECK_TEST_DOCKER=1")
     def test_recreate_container(self):
+        """Verify credential-free startup and candle persistence across container recreation."""
         port = _available_port()
         previous = self.data / "prices.sqlite3"
         with closing(sqlite3.connect(previous)) as db, db:
@@ -135,6 +144,7 @@ class FirstRunTests(unittest.TestCase):
         }
 
         def run(command, *args):
+            """Run a Compose command with the test's temporary project settings."""
             subprocess.run([*command, *args], cwd=ROOT, env=environment, check=True, timeout=240)
 
         self.addCleanup(run, fixture, "down", "--remove-orphans")
@@ -173,12 +183,14 @@ class FirstRunTests(unittest.TestCase):
 
 
 def _available_port():
+    """Ask the operating system for an available loopback port."""
     with socket.socket() as server:
         server.bind(("127.0.0.1", 0))
         return server.getsockname()[1]
 
 
 def _stop(process):
+    """Terminate the fixture subprocess and kill it if it fails to exit promptly."""
     if process.poll() is None:
         process.terminate()
         try:
