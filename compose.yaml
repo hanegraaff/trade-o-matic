@@ -1,0 +1,23 @@
+services:
+  tape-deck:
+    build:
+      context: .
+      dockerfile: apps/tape-deck/Dockerfile
+    init: true
+    user: "${TAPE_DECK_UID:-1000}:${TAPE_DECK_GID:-1000}"
+    ports:
+      - "127.0.0.1:${TAPE_DECK_PORT:-8080}:8080"
+    volumes:
+      - type: bind
+        source: "${TAPE_DECK_DATA_DIR:-./.private/tape-deck/data}"
+        target: /data
+        bind:
+          create_host_path: false
+    secrets:
+      - alpaca_token
+    environment:
+      TAPE_DECK_RATE_LIMIT: "${TAPE_DECK_RATE_LIMIT:-180}"
+
+secrets:
+  alpaca_token:
+    file: "${TAPE_DECK_TOKEN_FILE:-./.private/tape-deck/alpaca-token}"

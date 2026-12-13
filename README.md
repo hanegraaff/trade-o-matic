@@ -10,6 +10,39 @@ A local market data orchestrator for Python research. Named for the ticker tape 
 
 ![A year of NVDA prices with three missing days, two partial days and the market calendar](docs/images/tape-deck/catalog.png)
 
+### Run the first download
+
+With Docker and the Compose plugin installed, create the private data directory and secret file.
+
+```sh
+mkdir -p .private/tape-deck/data
+chmod 700 .private/tape-deck .private/tape-deck/data
+touch .private/tape-deck/alpaca-token
+chmod 600 .private/tape-deck/alpaca-token
+export TAPE_DECK_UID="$(id -u)" TAPE_DECK_GID="$(id -g)"
+docker compose up --build
+```
+
+Open <http://127.0.0.1:8080>, enter a ticker and inclusive Eastern dates, and click **Download**. The result shows how many bars were added, how many were already saved, and how many are still missing. Submit a wider range to extend the history.
+
+Leave the token file empty to start the app without provider access. For real downloads, confirm that your account supports data-scoped OAuth and permits private local retention, then place the pre-issued token in the file before starting the app. The provider smoke test is pending. [Alpaca OAuth scopes](https://docs.alpaca.markets/us/docs/using-oauth2-and-trading-api)
+
+SQLite lives in `.private/tape-deck/data/prices.sqlite3` and survives container recreation. Set `TAPE_DECK_DATA_DIR` or `TAPE_DECK_TOKEN_FILE` to use other private paths. Set `TAPE_DECK_RATE_LIMIT` to a positive value below 180 to reduce the per-minute request budget. The XNYS calendar accepts dates from 1990 through 2050. Alpaca determines how far back data is available.
+
+### Run the tests
+
+Use Python 3.11 or newer and install the app, test dependencies and Chromium.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -e '.[app,test]'
+python3 -m playwright install chromium
+python3 -m unittest discover -s tests -v
+```
+
+With Docker running, set `TAPE_DECK_TEST_DOCKER=1` for the same command to include the container recreation test. CI runs both browser tests. They use synthetic responses and require no Alpaca credential.
+
 ### One request from you
 
 ![First launch with a ticker, start date, end date and Download](docs/images/tape-deck/first-run.png)
