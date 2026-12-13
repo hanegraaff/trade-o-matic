@@ -13,11 +13,5 @@ services:
         target: /data
         bind:
           create_host_path: false
-    secrets:
-      - alpaca_token
     environment:
       TAPE_DECK_RATE_LIMIT: "${TAPE_DECK_RATE_LIMIT:-180}"
-
-secrets:
-  alpaca_token:
-    file: "${TAPE_DECK_TOKEN_FILE:-./.private/tape-deck/alpaca-token}"

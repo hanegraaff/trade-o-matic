@@ -7,9 +7,9 @@ from pathlib import Path
 from nicegui import app, ui
 
 from download import show_download
-from trade_o_matic.market_data.alpaca import Alpaca
+from trade_o_matic.market_data.binance_us import BinanceUS
 from trade_o_matic.market_data.downloads import Downloads
-from trade_o_matic.market_data.store import Store
+from trade_o_matic.market_data.store import DATABASE_NAME, Store
 
 STYLES = """
     body { background: #f4f5f1; color: #18332e; font-family: system-ui, sans-serif; }
@@ -69,7 +69,7 @@ def run(downloads: Downloads, *, port: int = 8080) -> None:
 
     def close():
         downloads.close()
-        downloads.alpaca.close()
+        downloads.provider.close()
 
     app.on_shutdown(close)
     ui.run(host=os.environ.get("TAPE_DECK_HOST", "127.0.0.1"), port=port, title="tape-deck",
@@ -79,16 +79,9 @@ def run(downloads: Downloads, *, port: int = 8080) -> None:
 def main() -> None:
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
-    token_file = Path(os.environ.get("TAPE_DECK_TOKEN_PATH", "/run/secrets/alpaca_token"))
-    try:
-        token = token_file.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        token = ""
-    except (OSError, UnicodeError):
-        raise SystemExit("Could not read the Alpaca data credential file.") from None
     rate = int(os.environ.get("TAPE_DECK_RATE_LIMIT", "180"))
-    store = Store(Path(os.environ.get("TAPE_DECK_DATABASE", "/data/prices.sqlite3")))
-    run(Downloads(store, Alpaca(token, limit=rate)))
+    store = Store(Path(os.environ.get("TAPE_DECK_DATABASE", f"/data/{DATABASE_NAME}")))
+    run(Downloads(store, BinanceUS(limit=rate)))
 
 
 if __name__ == "__main__":

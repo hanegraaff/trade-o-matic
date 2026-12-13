@@ -2,7 +2,7 @@
 !pyproject.toml
 !src/trade_o_matic/__init__.py
 !src/trade_o_matic/market_data/__init__.py
-!src/trade_o_matic/market_data/alpaca.py
+!src/trade_o_matic/market_data/binance_us.py
 !src/trade_o_matic/market_data/downloads.py
 !src/trade_o_matic/market_data/planner.py
 !src/trade_o_matic/market_data/schedule.py
