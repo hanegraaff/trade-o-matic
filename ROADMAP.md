@@ -9,7 +9,7 @@
 | Sprint | What you can do at the end | Depends on | Status |
 | --- | --- | --- | --- |
 | [1](#sprint-1) | Download once and safely extend a history | — | Merged · [PR #3 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/3) |
-| [2](#sprint-2) | **Download 24/7 crypto history from Binance.US Spot** | 1 | Implementation on `codex/tape-deck-sprint-2` |
+| [2](#sprint-2) | **Download 24/7 crypto history from Binance.US Spot** | 1 | In review on `codex/tape-deck-sprint-2` · [PR #5 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/5) |
 | [3](#sprint-3) | See which days are usable | 2 | Proposed |
 | [4](#sprint-4) | Fill one gap, a selection or a whole year | 3 | Proposed |
 | [5](#sprint-5) | Inspect the database with SQL | 4 | Proposed |
