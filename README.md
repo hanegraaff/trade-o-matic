@@ -6,7 +6,9 @@
 
 A local market data orchestrator for Python research. Named for the ticker tape that recorded trades and the deck that let you play a recording back.
 
-[Five-sprint roadmap](ROADMAP.md) · [Detailed design](docs/superpowers/specs/2026-12-12-tape-deck-design.md) · **Design preview** with synthetic data
+[Roadmap](ROADMAP.md) · [Detailed design](docs/superpowers/specs/2026-12-12-tape-deck-design.md) · **Design preview** with synthetic data
+
+> **Next up** · [Sprint 2](ROADMAP.md#sprint-2) will switch tape-deck to Binance.US Spot crypto pairs and UTC dates. The setup instructions below apply to Sprint 1. The synthetic previews show the original design.
 
 ![A year of NVDA prices with three missing days, two partial days and the market calendar](docs/images/tape-deck/catalog.png)
 

@@ -2,25 +2,34 @@
 
 ## Next milestone · tape-deck
 
-**Choose a ticker and dates. Let tape-deck plan the work.** Its job is to make historical prices available locally while spending as few Alpaca requests as possible. It checks the market calendar and the database, batches missing intervals, respects the request budget and resumes where it left off.
+**Sprint 2 moves the whole project to crypto on Binance.US Spot.** Choose a pair and inclusive UTC dates. tape-deck checks local coverage, batches the missing 15-minute candles and resumes interrupted downloads. A repeat of a completed range stays local.
 
-[Design and mockups](docs/superpowers/specs/2026-12-12-tape-deck-design.md) · [Portfolio overview](README.md)
+[Design and data contracts](docs/superpowers/specs/2026-12-12-tape-deck-design.md) · [Portfolio and current setup](README.md)
 
 | Sprint | What you can do at the end | Depends on | Status |
 | --- | --- | --- | --- |
-| [1](#sprint-1) | Download once and safely extend a history | Approved | In review on `codex/tape-deck-sprint-1` · [PR #3 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/3) |
-| [2](#sprint-2) | See which trading days are usable | 1 | Proposed |
-| [3](#sprint-3) | Fill one gap, a selection or a whole year | 2 | Proposed |
-| [4](#sprint-4) | Inspect the database with SQL | 3 | Proposed |
-| [5](#sprint-5) | Open the same prices in Jupyter | 4 | Proposed |
+| [1](#sprint-1) | Download once and safely extend a history | — | Merged · [PR #3 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/3) |
+| [2](#sprint-2) | **Download 24/7 crypto history from Binance.US Spot** | 1 | **Next** · proposed for review |
+| [3](#sprint-3) | See which days are usable | 2 | Proposed |
+| [4](#sprint-4) | Fill one gap, a selection or a whole year | 3 | Proposed |
+| [5](#sprint-5) | Inspect the database with SQL | 4 | Proposed |
+| [6](#sprint-6) | Open the same prices in Jupyter | 5 | Proposed |
 
-These are acceptance tests for the proposed build. Each sprint ships a usable change. Record its branch, blockers, review evidence and merged PR in the table as work progresses. Use a fixed clock and synthetic data with a recording Alpaca stand-in. Count HTTP attempts separately from request windows, since one window can require multiple pages.
+Each sprint ships a usable change. Record its branch, blockers, review evidence and merged PR in the table as work progresses. Use a fixed clock, synthetic data and a recording Binance.US stand-in. Count HTTP attempts separately from request windows, since one window can require multiple pages.
 
 ## Sprint 1
 
-### Download once and grow the history
+The local Docker app, planner, single writer and private SQLite store shipped in [`74b36c3`](https://github.com/hanegraaff/trade-o-matic/commit/74b36c390464632d49b290e1625630f00f11582c). The [original acceptance tests](https://github.com/hanegraaff/trade-o-matic/blob/74b36c390464632d49b290e1625630f00f11582c/ROADMAP.md#sprint-1) record what shipped. Binance.US support starts in Sprint 2.
 
-Start the local Docker app. Enter a U.S. stock or ETF and an inclusive date range. Save regular-session 15-minute prices in SQLite. The Python app takes care of the exchange schedule, existing data, pagination, rate limits and recovery. Stored prices stay unchanged.
+## Sprint 2
+
+### Switch the project to crypto and Binance.US Spot
+
+Replace the previous market and provider everywhere before building the coverage screen. Keep the same local download workflow, storage protections, request budget, review process and research boundaries. This sprint covers historical market data only.
+
+- **Code and tests** — Use trading pairs, UTC days and fractional volumes throughout the UI, planner, downloader, database, fixtures and browser tests.
+- **Configuration** — Replace the provider module in the Docker build, remove obsolete dependencies and secret mounts, and verify Compose and CI with no exchange credentials.
+- **Documentation** — Update setup instructions, examples, designs, plans, diagrams and all four previews. Check research templates and replace market-specific examples in the research skill. Audit every tracked filename, text file and image for leftover assumptions. Preserve project guidance and Git history.
 
 ```mermaid
 flowchart LR
@@ -33,38 +42,40 @@ flowchart LR
 
 | Test | Pass condition |
 | --- | --- |
-| Start with an empty database | Only ticker, start, end and Download are interactive. A weekend-only range makes zero requests. |
-| Download NVDA for Oct 5–7, 2026, then Oct 6–9 | The first request saves 78 bars. The second requests only Oct 8–9 in one window. The database holds 130 unique bars after recreating the container. |
-| Repeat that range or submit it twice concurrently | A completed range costs zero calls. Concurrent identical submissions share one fetch. Original prices and fetch times stay identical. |
-| Send a short page with a continuation token, then interrupt page two | The first page persists. Unfinished intervals remain unchecked. Resubmission requests only outstanding intervals. |
-| Simulate a rate limit and an expired credential | Honor the provider’s wait time, cap attempts at 180 per rolling minute or a lower limit, and stop on an authentication error. No credentials appear in logs. |
+| Start from a clean checkout and download Oct 10–11, 2026 | Only pair, start, end and Download are interactive. The weekend yields 192 candles. A future-only range makes zero calls. |
+| Download BTCUSD for Oct 5–7, 2026, then Oct 6–9 | Save 288 bars, then request only Oct 8–9 in one window. All 480 unique bars and fractional volumes survive container recreation. |
+| Repeat the range or submit it twice concurrently | A completed range costs zero calls. Identical concurrent submissions share one fetch. Original prices and fetch times stay identical. |
+| Interrupt the second page of an 11-day download | Keep the first 1,000 bars. The remaining 56 are unchecked. Resubmission requests only those 56. |
+| Simulate throttling, an access denial and an unknown pair | Respect the exchange wait time and the local cap of 180 attempts per rolling minute or a lower configured limit. Stop on denied access or invalid input. Never switch venues. |
+| Start with a Sprint 1 database present | Its contents stay untouched. Only Binance.US Spot rows count toward crypto coverage. |
+| Review the entire tracked project | No references to the previous provider, instruments, market sessions or token setup remain in code, configuration, tests, documentation or visuals. Automated tests make zero real exchange calls. |
 
-## Sprint 2
+## Sprint 3
 
 ### See which days are usable
 
-Choose a saved ticker or add another one. See up to a year at a time. Each day shows coverage derived from the saved prices. A muted dash marks a market closure. Click a day for its 15-minute detail.
+Choose a saved pair or add another one. See up to a year at a time. Click any UTC day, including a weekend, for its 15-minute detail.
 
 ```mermaid
 flowchart LR
-  A[Exchange schedule] --> C[Compare each interval]
+  A[Closed UTC intervals] --> C[Compare each interval]
   B[Local prices] --> C
   C --> D[Day map and gap list]
-  C --> E[Coverage by ticker]
+  C --> E[Coverage by pair]
 ```
 
 | Test | Pass condition |
 | --- | --- |
-| Load the [sample year](docs/images/tape-deck/catalog.png) from Dec 2025 through Nov 2026 | NVDA shows 6,420 of 6,502 bars across 251 sessions. The map shows 246 complete, two partial and three missing days. The list has three rows. |
-| Inspect Nov 18, Nov 19, Thanksgiving and Nov 27 | Nov 18 has three unchecked slots. Nov 19 has one checked slot without a bar. Thanksgiving is inert. Nov 27 expects 14 bars. |
-| Add AAPL, switch back, then extend NVDA across an unrequested week | AAPL has independent counts. The intervening trading days appear as unchecked gaps. Switching tickers and paging through years make zero Alpaca calls. |
-| Evaluate a normal session at 10 a.m. Eastern with one saved bar | Show one of one due, 26 for the full day, and the evaluation time. The day is still in progress. |
+| Load the synthetic year from Dec 2025 through Nov 2026 | BTCUSD shows 34,748 of 35,040 bars across 365 days. The map shows 360 complete, two partial and three missing days. The list has three rows. |
+| Inspect Oct 5–7 and Nov 18–19, 2026 | Oct 5–7 are unchecked. Nov 18 has unchecked slots at 10:00, 10:15 and 10:30 UTC. Nov 19 at 13:00 UTC was checked without a bar. Every full day expects 96 slots. |
+| Add ETHUSD, switch back, then extend BTCUSD across an unrequested week | ETHUSD has independent counts. All seven intervening days appear as unchecked gaps. Switching pairs and paging through years make zero provider calls. |
+| Evaluate today at 10:00 UTC with all closed bars saved | Show 40 of 40 due, 96 for the full day, and the evaluation time. The day is still in progress. |
 
-## Sprint 3
+## Sprint 4
 
 ### Repair exactly the gaps you choose
 
-Click a day or a gap row. Ctrl-click or ⌘-click to toggle dates. **Fill gaps** checks missing intervals on that selection. **Fill all gaps** handles the visible year for the current ticker. Both use the same planner as the first download.
+Click a day or a gap row. Ctrl-click or ⌘-click to toggle dates. **Fill gaps** checks missing intervals on that selection. **Fill all gaps** handles the visible year for the current pair. Both use the same planner as the first download.
 
 ```mermaid
 flowchart LR
@@ -78,11 +89,11 @@ flowchart LR
 | Test | Pass condition |
 | --- | --- |
 | Click Oct 5, then add Oct 6 and Oct 7 | The date becomes “3 days selected”. Three slightly larger dark green cells form one band without checkmarks. Selecting sends zero requests. |
-| Toggle Oct 6 off, then fill | Two windows add 52 bars. Oct 6 stays missing. Selecting only complete days disables Fill gaps. |
-| From the original sample, choose the Oct 5–7 gap row and add Nov 18 | Four selected days include 23 saved bars. Two windows add 81 bars. All 23 original rows stay identical. |
-| From the original sample, fill all gaps | Three windows target 82 slots. The fixture returns 81 prices. One gap remains at Nov 19, 13:00 Eastern. A regular repeat makes zero calls. Explicitly filling that gap retries one slot. Other tickers and years stay unchanged. |
+| Toggle Oct 6 off, then fill | Two windows add 192 bars. Oct 6 stays missing. Selecting only complete days disables Fill gaps. |
+| From the original sample, choose the Oct 5–7 gap row and add Nov 18 | Four selected days include 93 saved bars. Two windows add 291 bars. All 93 original rows stay identical. |
+| From the original sample, fill all gaps | Three windows target 292 slots. The fixture returns 291 prices. One gap remains at Nov 19, 13:00 UTC. A regular repeat makes zero calls. Explicitly filling that gap retries one slot. Other pairs and years stay unchanged. |
 
-## Sprint 4
+## Sprint 5
 
 ### Explore local prices with SQL
 
@@ -99,9 +110,9 @@ flowchart LR
 | --- | --- |
 | Run Gap days on the original sample, then after filling all gaps | SQL returns five dates, then one. The calendar and the catalog agree with each result. |
 | Query 101 rows, attempt a write, attach a file and run a deliberately expensive query | Show 100 rows and flag truncation. Reject writes and attachments. Interrupt at the two-second budget. The database stays intact. |
-| Disconnect Alpaca and run all four presets | Latest prices, gap days, missing intervals and bars per day still work. Zero network calls to Alpaca. |
+| Disconnect Binance.US and run all four presets | Latest prices, gap days, missing intervals and bars per day still work. Zero network calls to Binance.US. |
 
-## Sprint 5
+## Sprint 6
 
 ### Use the same history in Jupyter
 
@@ -116,11 +127,11 @@ flowchart LR
 
 | Test | Pass condition |
 | --- | --- |
-| Save Oct 5–7 and ask Python for Oct 1–9 | The notebook receives exactly the same 78 ordered rows as SQL. A disjoint request returns an empty frame with the same columns. No fetch occurs. |
-| Add Oct 8, read again, then stop the app | The next read shows 104 bars. Prices and time-stamped coverage remain readable offline. Database writes fail and the notebook has no provider secret. |
+| Save Oct 5–7 and ask Python for Oct 1–9 | The notebook receives exactly the same 288 ordered rows as SQL. A disjoint request returns an empty frame with the same columns. No fetch occurs. |
+| Add Oct 8, read again, then stop the app | The next read shows 384 bars. Prices and time-stamped coverage remain readable offline. Database writes fail and the notebook has no provider secret. |
 | Start from a clean checkout using the README, then recreate both containers | The local UI and authenticated notebook start. Prices and a private test notebook survive. The public README shows the running app using synthetic data. |
 
-**Release check.** With authorized private Alpaca access, download one past full session, compare saved regular-session bars with the response and repeat for zero additional calls. Keep prices and credentials private. Until this check passes, describe provider verification as pending.
+**Release check.** With authorization for access and private retention, download one past UTC day from Binance.US Spot, compare the saved candles with the response and repeat for zero additional calls. Keep prices and credentials private. Until this check passes, describe provider verification as pending.
 
 ---
 
