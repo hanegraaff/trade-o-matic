@@ -46,8 +46,9 @@ class Store:
     def __init__(self, path: Path):
         """Open or initialize a Binance.US database at the supplied path.
 
-        Raise RuntimeError for an incompatible file before SQLite can replay its
-        rollback journal.
+        Reject an incompatible on-disk identity before SQLite can replay the
+        file's rollback journal. An unsupported identity or schema version
+        raises RuntimeError.
         """
         self.path = path
         # SQLite may replay a hot journal on its first read. Check the on-disk
