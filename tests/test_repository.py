@@ -12,11 +12,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def git_paths(*args):
+    """Return repository paths selected by the supplied git ls-files arguments."""
     output = subprocess.check_output(["git", "ls-files", "-z", *args], cwd=ROOT)
     return [ROOT / name.decode("utf-8", "surrogateescape") for name in output.split(b"\0") if name]
 
 
 def local_link_errors(path, root):
+    """List relative Markdown links that escape the repository or have missing targets."""
     errors = []
     # Project docs use inline relative links. Ignore fenced examples and web URLs.
     in_fence = False
@@ -37,12 +39,15 @@ def local_link_errors(path, root):
 
 
 class RepositoryAcceptance(unittest.TestCase):
+    """Verify repository entry points, links, and public source hygiene."""
     def test_project_entry_points(self):
+        """Verify the roadmap, steering document, and research skill are present."""
         for name in ("AGENTS.md", "ROADMAP.md", ".agents/skills/quant-research/SKILL.md"):
             with self.subTest(name=name):
                 self.assertTrue((ROOT / name).is_file(), name)
 
     def test_relative_document_links(self):
+        """Verify relative links in repository Markdown files resolve."""
         errors = []
         for path in git_paths("--cached", "--others", "--exclude-standard", "--", "*.md"):
             if path.exists():
@@ -50,10 +55,12 @@ class RepositoryAcceptance(unittest.TestCase):
         self.assertEqual(errors, [])
 
     def test_ignored_files_are_not_tracked(self):
+        """Verify Git tracks no files covered by repository ignore rules."""
         tracked = git_paths("--cached", "--ignored", "--exclude-per-directory=.gitignore")
         self.assertEqual([str(path.relative_to(ROOT)) for path in tracked], [])
 
     def test_source_notebooks_are_clean(self):
+        """Verify source notebooks contain no execution state, outputs, or attachments."""
         for path in git_paths("--cached", "--others", "--exclude-standard", "--", "*.ipynb"):
             if not path.exists():
                 continue

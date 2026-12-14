@@ -14,6 +14,7 @@ from .store import Store
 
 @dataclass(frozen=True, slots=True)
 class Request:
+    """One pair and inclusive UTC dates, with an optional subset and gap retry."""
     symbol: str
     start: date
     end: date
@@ -21,6 +22,7 @@ class Request:
     retry_gaps: bool = False
 
     def __post_init__(self):
+        """Normalize the pair and selected dates, rejecting invalid request inputs."""
         symbol = self.symbol.strip()
         if not re.fullmatch(r"[A-Za-z0-9]{1,32}", symbol):
             raise ValueError("Enter one Binance.US Spot pair, such as BTCUSD.")
@@ -35,6 +37,7 @@ class Request:
 
 @dataclass(frozen=True, slots=True)
 class Receipt:
+    """Report candle counts, HTTP attempts, and any error or unchecked dates."""
     eligible: int
     windows: int
     attempts: int
@@ -47,7 +50,9 @@ class Receipt:
 
 
 class Downloads:
+    """Use one worker to plan and checkpoint downloads against the latest stored data."""
     def __init__(self, store: Store, provider: BinanceUS, *, now=lambda: datetime.now(timezone.utc)):
+        """Set up the queue with a store, an exchange client, and an evaluation clock."""
         self.store = store
         self.provider = provider
         self.now = now
@@ -56,6 +61,10 @@ class Downloads:
         self._active: dict[Request, Future[Receipt]] = {}
 
     def submit(self, request: Request) -> Future[Receipt]:
+        """Queue the request at the current time or share an identical active future.
+
+        The worker uses the captured time to decide which candles have closed and
+        checks stored coverage when it starts."""
         with self._lock:
             active = self._active.get(request)
             if active is not None and not active.done():
@@ -66,14 +75,20 @@ class Downloads:
         return job
 
     def _forget(self, request: Request, job: Future[Receipt]) -> None:
+        """Clear the active entry if it still points to the completed job."""
         with self._lock:
             if self._active.get(request) is job:
                 del self._active[request]
 
     def close(self) -> None:
+        """Cancel queued jobs and wait for the running job to finish."""
         self._queue.shutdown(wait=True, cancel_futures=True)
 
     def _download(self, request: Request, now: datetime) -> Receipt:
+        """Fetch missing candles and save each page before requesting the next one.
+
+        Mark empty slots only after the full window succeeds. On a provider error,
+        return a receipt that preserves the progress already committed."""
         symbol, start, end = request.symbol, request.start, request.end
         slots = eligible_slots(start, end, now)
         selected = {
