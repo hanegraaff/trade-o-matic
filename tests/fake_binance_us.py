@@ -11,10 +11,14 @@ NOW = datetime(2026, 12, 12, 18, tzinfo=timezone.utc)
 
 @dataclass
 class Clock:
+    """Control wall-clock time and retry delays in synthetic exchange tests."""
+
     elapsed: float = 0
+    reference: datetime = NOW
 
     def now(self):
-        return NOW + timedelta(seconds=self.elapsed)
+        """Return the reference time plus time advanced by the test."""
+        return self.reference + timedelta(seconds=self.elapsed)
 
     def monotonic(self):
         return self.elapsed
@@ -53,7 +57,8 @@ class RecordingBinanceUS:
         return self.respond(request)
 
 
-def serve_fixture(directory, port):
+def serve_fixture(directory, port, evaluated=None):
+    """Serve the production UI with deterministic candle responses on loopback."""
     import json
     from pathlib import Path
     import sys
@@ -81,7 +86,7 @@ def serve_fixture(directory, port):
             return httpx.Response(200, json=[])
         return httpx.Response(200, json=matching_rows(params))
 
-    clock = Clock()
+    clock = Clock(reference=datetime.fromisoformat(evaluated) if evaluated else NOW)
     provider = BinanceUS(transport=httpx.MockTransport(respond), now=clock.now,
                          monotonic=clock.monotonic, sleep=clock.sleep)
     run(Downloads(Store(Path(directory) / "binance-us-spot.sqlite3"), provider, now=clock.now), port=port)
@@ -90,4 +95,4 @@ def serve_fixture(directory, port):
 if __name__ == "__main__":
     import sys
 
-    serve_fixture(sys.argv[1], int(sys.argv[2]))
+    serve_fixture(sys.argv[1], int(sys.argv[2]), *sys.argv[3:])

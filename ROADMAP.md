@@ -2,16 +2,16 @@
 
 ## Next milestone · tape-deck
 
-**Sprint 2 moves the whole project to crypto on Binance.US Spot.** Choose a pair and inclusive UTC dates. tape-deck checks local coverage, batches the missing 15-minute candles and resumes interrupted downloads. A repeat of a completed range stays local.
+**Download and inspect local Binance.US Spot history.** Choose a pair and inclusive UTC dates. tape-deck checks local coverage, batches the missing 15-minute candles and resumes interrupted downloads. A repeat of a completed range stays local.
 
 [Design and data contracts](docs/superpowers/specs/2026-12-12-tape-deck-design.md) · [Portfolio and current setup](README.md)
 
 | Sprint | What you can do at the end | Depends on | Status |
 | --- | --- | --- | --- |
 | [1](#sprint-1) | Download once and safely extend a history | — | Merged · [PR #3 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/3) |
-| [2](#sprint-2) | **Download 24/7 crypto history from Binance.US Spot** | 1 | In review on `codex/tape-deck-sprint-2` · [PR #5 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/5) |
-| [3](#sprint-3) | See which days are usable | 2 | Proposed |
-| [4](#sprint-4) | Fill one gap, a selection or a whole year | 3 | Proposed |
+| [2](#sprint-2) | **Download 24/7 crypto history from Binance.US Spot** | 1 | Merged · [PR #5 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/5) |
+| [3](#sprint-3) | See coverage and download chosen dates | 2 | Implemented · [PR #7 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/7) |
+| [4](#sprint-4) | Fill the gaps in the displayed year | 3 | Proposed |
 | [5](#sprint-5) | Inspect the database with SQL | 4 | Proposed |
 | [6](#sprint-6) | Open the same prices in Jupyter | 5 | Proposed |
 
@@ -54,7 +54,7 @@ flowchart LR
 
 ### See which days are usable
 
-Choose a saved pair or add another one. See up to a year at a time. Click any UTC day, including a weekend, for its 15-minute detail.
+Choose a saved pair or add another one. See up to a year at a time. Toggle UTC days to download them, or click a gap row to load an editable range. The earliest ten dates with gaps are available as shortcuts.
 
 ```mermaid
 flowchart LR
@@ -67,30 +67,28 @@ flowchart LR
 | Test | Pass condition |
 | --- | --- |
 | Load the synthetic year from Dec 2025 through Nov 2026 | BTCUSD shows 34,748 of 35,040 bars across 365 days. The map shows 360 complete, two partial and three missing days. The list has three rows. |
-| Inspect Oct 5–7 and Nov 18–19, 2026 | Oct 5–7 are unchecked. Nov 18 has unchecked slots at 10:00, 10:15 and 10:30 UTC. Nov 19 at 13:00 UTC was checked without a bar. Every full day expects 96 slots. |
+| Inspect Oct 5–7 and Nov 18–19, 2026 | The missing-date shortcuts show Oct 5, 6, 7, Nov 18 and Nov 19 in order, each with its missing candle count. Every full day expects 96 slots. |
 | Add ETHUSD, switch back, then extend BTCUSD across an unrequested week | ETHUSD has independent counts. All seven intervening days appear as unchecked gaps. Switching pairs and paging through years make zero provider calls. |
-| Evaluate today at 10:00 UTC with all closed bars saved | Show 40 of 40 due, 96 for the full day, and the evaluation time. The day is still in progress. |
+| Evaluate today at 10:00 UTC with all closed bars saved | Show 40 of 40 due, 96 for the full day on focus, and the evaluation time. The day is still in progress. |
+| Select Oct 5–7, then deselect Oct 6 | Date inputs are disabled while any date is selected. **Download 2 days** makes two requests for Oct 5 and 7, leaves Oct 6 missing and restores the editable draft. Unchecking the last date also restores it. |
+| Click a grouped gap or a partial-day row | The row fills both editable date inputs without sending a request. A download of the Nov 19 gap explicitly retries the one checked absence. |
+| Download Oct 1 and Oct 15 as separate ranges | The missing-date list shows Oct 2–11 with `...` to indicate more results. Selecting a shortcut only changes the selection. |
 
 ## Sprint 4
 
-### Repair exactly the gaps you choose
+### Repair the displayed year
 
-Click a day or a gap row. Ctrl-click or ⌘-click to toggle dates. **Fill gaps** checks missing intervals on that selection. **Fill all gaps** handles the visible year for the current pair. Both use the same planner as the first download.
+**Fill all gaps** checks every missing interval in the visible year for the current pair using the same planner as the range and selected-date downloads.
 
 ```mermaid
 flowchart LR
-  A[One day] --> P[Plan missing intervals]
-  B[Selected days] --> P
-  C[All visible gaps] --> P
+  A[All visible gaps] --> P[Plan missing intervals]
   P --> D[Save new bars]
   D --> E[Recalculate coverage]
 ```
 
 | Test | Pass condition |
 | --- | --- |
-| Click Oct 5, then add Oct 6 and Oct 7 | The date becomes “3 days selected”. Three slightly larger dark green cells form one band without checkmarks. Selecting sends zero requests. |
-| Toggle Oct 6 off, then fill | Two windows add 192 bars. Oct 6 stays missing. Selecting only complete days disables Fill gaps. |
-| From the original sample, choose the Oct 5–7 gap row and add Nov 18 | Four selected days include 93 saved bars. Two windows add 291 bars. All 93 original rows stay identical. |
 | From the original sample, fill all gaps | Three windows target 292 slots. The fixture returns 291 prices. One gap remains at Nov 19, 13:00 UTC. A regular repeat makes zero calls. Explicitly filling that gap retries one slot. Other pairs and years stay unchanged. |
 
 ## Sprint 5

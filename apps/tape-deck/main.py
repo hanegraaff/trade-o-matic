@@ -6,7 +6,7 @@ from pathlib import Path
 
 from nicegui import app, ui
 
-from download import show_download
+from catalog import STYLES as CATALOG_STYLES, show_catalog
 from trade_o_matic.market_data.binance_us import BinanceUS
 from trade_o_matic.market_data.downloads import Downloads
 from trade_o_matic.market_data.store import DATABASE_NAME, Store
@@ -56,18 +56,21 @@ STYLES = """
 
 
 def run(downloads: Downloads, *, port: int = 8080) -> None:
+    """Serve the tape-deck UI and close its resources on shutdown."""
     @ui.page("/")
-    def index():
+    async def index():
+        """Show the current local history or the empty-store download form."""
         ui.colors(primary="#10694f")
-        ui.add_css(STYLES)
+        ui.add_css(STYLES + CATALOG_STYLES)
         with ui.element("header").classes("masthead"):
             with ui.element("div").classes("brand-mark").props("aria-hidden=true"):
                 for _ in range(4):
                     ui.element("span")
             ui.html("tape-deck", tag="h1").classes("wordmark")
-        show_download(downloads)
+        await show_catalog(downloads)
 
     def close():
+        """Finish queued work and close the exchange client."""
         downloads.close()
         downloads.provider.close()
 
@@ -77,6 +80,7 @@ def run(downloads: Downloads, *, port: int = 8080) -> None:
 
 
 def main() -> None:
+    """Start the local app with its configured database and request limit."""
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
     rate = int(os.environ.get("TAPE_DECK_RATE_LIMIT", "180"))
