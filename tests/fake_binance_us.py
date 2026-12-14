@@ -76,7 +76,8 @@ def serve_fixture(directory, port, evaluated=None, omit_once=None):
     omitted_open = int(omit_once) if omit_once is not None else None
 
     def respond(call):
-        nonlocal empty_returned, omitted_open
+        nonlocal empty_returned
+        nonlocal omitted_open
         params = dict(call.url.params)
         with requests.open("a") as output:
             output.write(json.dumps(params) + "\n")
