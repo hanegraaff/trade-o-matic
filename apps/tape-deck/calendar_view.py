@@ -42,6 +42,9 @@ STYLES = """
     .day-hint { display: block; min-height: 20px; color: #4b6159; margin-top: 8px; font-size: 13px; }
     .gap-list, .missing-list { list-style: none; margin: 12px 0 0; padding: 0; }
     .gap-list li, .missing-list li { border-top: 1px solid #dce5dd; }
+    .missing-list { margin: 0; }
+    .missing-list li:first-child { border-top: 0; }
+    .missing-overflow { display: block; padding: 4px 6px 0; letter-spacing: 0.08em; }
     .gap-row, .missing-date {
         appearance: none; width: 100%; display: grid; align-items: center; gap: 4px 14px;
         padding: 11px 6px; border: 0; border-radius: 5px; background: transparent; color: inherit;
@@ -150,22 +153,25 @@ def show_gaps(days: Sequence[Day], on_range: Callable[[date, date], None]) -> No
 
 def show_missing_dates(days: Sequence[Day], on_day: Callable[[date], None]) -> dict[date, ui.element]:
     """List the earliest ten dates with due gaps and return their toggle buttons."""
+    if not days:
+        return {}
+
     buttons = {}
-    with ui.element("section").classes("catalog-card").props('aria-label="First 10 missing dates"'):
-        ui.html("First 10 missing dates", tag="h2").classes("catalog-heading")
-        if not days:
-            ui.label("No missing dates in this window.").classes("catalog-muted")
-        else:
-            with ui.element("ul").classes("missing-list").props("role=list"):
-                for day in days[:10]:
-                    missing = day.expected_bars - day.stored_bars
-                    count = f"{missing} missing {'bar' if missing == 1 else 'bars'}"
-                    with ui.element("li").props("role=listitem"):
-                        button = ui.element("button").classes("missing-date")
-                        button.props(f'type=button aria-pressed=false aria-label="{day.date_utc}, {count}"')
-                        button.on("click", lambda value=day.date_utc: on_day(value), args=[])
-                        with button:
-                            ui.label(str(day.date_utc))
-                            ui.label(count).classes("catalog-muted")
-                        buttons[day.date_utc] = button
+    with ui.element("section").classes("catalog-card").props('aria-label="Missing dates"'):
+        with ui.element("ul").classes("missing-list").props("role=list"):
+            for day in days[:10]:
+                missing = day.expected_bars - day.stored_bars
+                count = f"{missing} missing {'bar' if missing == 1 else 'bars'}"
+                with ui.element("li").props("role=listitem"):
+                    button = ui.element("button").classes("missing-date")
+                    button.props(f'type=button aria-pressed=false aria-label="{day.date_utc}, {count}"')
+                    button.on("click", lambda value=day.date_utc: on_day(value), args=[])
+                    with button:
+                        ui.label(str(day.date_utc))
+                        ui.label(count).classes("catalog-muted")
+                    buttons[day.date_utc] = button
+        if len(days) > 10:
+            ui.label("...").classes("catalog-muted missing-overflow").props(
+                'role=img aria-label="More missing dates" title="More missing dates"'
+            )
     return buttons

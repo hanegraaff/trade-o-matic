@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | [1](#sprint-1) | Download once and safely extend a history | — | Merged · [PR #3 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/3) |
 | [2](#sprint-2) | **Download 24/7 crypto history from Binance.US Spot** | 1 | Merged · [PR #5 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/5) |
-| [3](#sprint-3) | See coverage and download chosen dates | 2 | In review on `codex/tape-deck-sprint-3` · [PR #7 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/7) |
+| [3](#sprint-3) | See coverage and download chosen dates | 2 | Implemented · [PR #7 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/7) |
 | [4](#sprint-4) | Fill the gaps in the displayed year | 3 | Proposed |
 | [5](#sprint-5) | Inspect the database with SQL | 4 | Proposed |
 | [6](#sprint-6) | Open the same prices in Jupyter | 5 | Proposed |
@@ -72,7 +72,7 @@ flowchart LR
 | Evaluate today at 10:00 UTC with all closed bars saved | Show 40 of 40 due, 96 for the full day on focus, and the evaluation time. The day is still in progress. |
 | Select Oct 5–7, then deselect Oct 6 | Date inputs are disabled while any date is selected. **Download 2 days** makes two requests for Oct 5 and 7, leaves Oct 6 missing and restores the editable draft. Unchecking the last date also restores it. |
 | Click a grouped gap or a partial-day row | The row fills both editable date inputs without sending a request. A download of the Nov 19 gap explicitly retries the one checked absence. |
-| Download Oct 1 and Oct 15 as separate ranges | The missing-date list shows Oct 2–11. Selecting a shortcut only changes the selection. |
+| Download Oct 1 and Oct 15 as separate ranges | The missing-date list shows Oct 2–11 with `...` to indicate more results. Selecting a shortcut only changes the selection. |
 
 ## Sprint 4
 

@@ -102,14 +102,20 @@ class RepairBrowserTests(BrowserHarness):
         page = self._boot()
         self._submit(page, "2026-10-01", "2026-10-01", pair="BTCUSD")
         expect(page.get_by_role("region", name="Candle coverage")).to_be_visible()
+        self._submit(page, "2026-10-12", "2026-10-12")
+        missing = page.get_by_role("region", name="Missing dates", exact=True)
+        expect(missing.get_by_role("listitem")).to_have_count(10)
+        expect(missing.get_by_role("heading")).to_have_count(0)
+        expect(missing.get_by_text("...", exact=True)).to_have_count(0)
+
         self._submit(page, "2026-10-15", "2026-10-15")
-        missing = page.get_by_role("region", name="First 10 missing dates")
+        expect(missing.get_by_role("img", name="More missing dates")).to_have_text("...")
         expect(missing.get_by_role("listitem")).to_have_count(10)
         self.assertEqual(
             [item.get_attribute("aria-label").split(",")[0] for item in missing.get_by_role("button").all()],
             [f"2026-10-{day:02d}" for day in range(2, 12)],
         )
-        self.assertEqual(len(self._recorded()), 2)
+        self.assertEqual(len(self._recorded()), 3)
         missing.get_by_role("button", name="2026-10-02", exact=False).click()
         expect(page.get_by_role("button", name="Download 1 day", exact=True)).to_be_enabled()
-        self.assertEqual(len(self._recorded()), 2)
+        self.assertEqual(len(self._recorded()), 3)

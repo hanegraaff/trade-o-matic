@@ -69,7 +69,7 @@ flowchart LR
 | Download selected days | Check missing intervals only on the chosen dates, including prior empty results. |
 | Fill all gaps | In Sprint 4, retry every missing or partial interval for the current pair in the displayed window. |
 
-Use solid dark green `#00543c` and accessible pressed states for selected cells. Show the earliest ten UTC dates with due gaps in the visible window, with a missing-candle count and a shortcut to toggle each one. Keep hover and keyboard counts on the calendar. A compact result reports added, already stored and unresolved candles.
+Use solid dark green `#00543c` and accessible pressed states for selected cells. Show the earliest ten UTC dates with due gaps in the visible window, with a missing-candle count and a shortcut to toggle each one. Show `...` after the results when more dates have gaps. Keep hover and keyboard counts on the calendar. A compact result reports added, already stored and unresolved candles.
 
 The screenshots use synthetic data. Reset belongs to the preview. The shipped app starts empty. Keep visible copy to controls, dates, quantities, the legend and actionable feedback.
 
