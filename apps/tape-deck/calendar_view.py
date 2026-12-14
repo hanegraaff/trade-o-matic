@@ -1,4 +1,4 @@
-"""Render a UTC coverage map and inspect its underlying candle slots."""
+"""Render a UTC coverage map and its actionable gap lists."""
 
 from calendar import month_abbr, monthrange
 from collections.abc import Callable, Sequence
@@ -6,14 +6,12 @@ from datetime import date, timedelta
 
 from nicegui import ui
 
-from trade_o_matic.market_data.schedule import DAY_BARS
 from trade_o_matic.market_data.store import Day
 
 DAY_STATES = {
     "complete": "Complete", "partial": "Partial", "missing": "Missing",
     "in_progress": "In progress", "pending": "Nothing due yet",
 }
-SLOT_STATES = {"stored": "Saved", "unchecked": "Unchecked", "no_bar": "Checked without a bar"}
 
 STYLES = """
     .calendar-scroll { overflow-x: auto; padding: 4px; margin: 12px -4px 0; }
@@ -29,7 +27,7 @@ STYLES = """
         padding: 0; border-radius: 4px; border: 1px solid transparent; cursor: pointer;
     }
     .day-cell:focus-visible { outline: 2px solid #09533d; outline-offset: 1px; }
-    .day-cell[aria-pressed=true] { box-shadow: inset 0 0 0 2px #09533d; }
+    .day-cell[aria-pressed=true] { background: #00543c; border-color: #00543c; }
     .day-complete { background: #d5e9df; border-color: #7eae95; }
     .day-partial {
         background: repeating-linear-gradient(135deg, #f8d382 0 4px, #9c6213 4px 7px);
@@ -42,18 +40,20 @@ STYLES = """
     .state-label { display: inline-flex; align-items: center; gap: 7px; }
     .state-marker { border-style: solid; border-width: 1px; width: 12px; height: 12px; border-radius: 3px; }
     .day-hint { display: block; min-height: 20px; color: #4b6159; margin-top: 8px; font-size: 13px; }
-    .gap-list, .slot-list { list-style: none; margin: 12px 0 0; padding: 0; }
-    .gap-list li, .slot-list li {
-        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-        gap: 4px 14px; padding: 9px 0; border-top: 1px solid #dce5dd;
+    .gap-list, .missing-list { list-style: none; margin: 12px 0 0; padding: 0; }
+    .gap-list li, .missing-list li { border-top: 1px solid #dce5dd; }
+    .gap-row, .missing-date {
+        appearance: none; width: 100%; display: grid; align-items: center; gap: 4px 14px;
+        padding: 11px 6px; border: 0; border-radius: 5px; background: transparent; color: inherit;
+        font: inherit; text-align: left; cursor: pointer;
     }
-    .gap-list li { display: grid; grid-template-columns: minmax(155px, 1.4fr) 1fr 1fr auto; }
-    .gap-list .q-btn { margin-right: -8px; justify-self: end; }
+    .gap-row { grid-template-columns: minmax(155px, 1.4fr) 1fr 1fr; }
+    .missing-date { grid-template-columns: 1fr auto; }
+    .gap-row:hover, .missing-date:hover, .missing-date[aria-pressed=true] { background: #e8f3ed; }
+    .gap-row:focus-visible, .missing-date:focus-visible { outline: 2px solid #09533d; outline-offset: 1px; }
     @media (max-width: 650px) {
-        .gap-list li { grid-template-columns: 1fr auto; }
+        .gap-row { grid-template-columns: 1fr auto; }
     }
-    .slot-list { max-height: 310px; overflow: auto; }
-    .slot-list li { padding-right: 8px; }
 """
 
 
@@ -76,19 +76,9 @@ def state_label(state: str, text: str) -> None:
 
 
 def show_map(start: date, end: date, days: dict[date, Day],
-             on_day: Callable[[date], None]) -> Callable[[date], None]:
-    """Draw one cell per tracked date and expose its count on hover or focus."""
+             on_day: Callable[[date], None]) -> dict[date, ui.element]:
+    """Draw each tracked date, returning controls that can show a shared selection."""
     buttons = {}
-    selected = None
-
-    def select(day: date) -> None:
-        """Update the pressed cell and display its detail."""
-        nonlocal selected
-        if selected is not None:
-            selected.props("aria-pressed=false")
-        selected = buttons[day]
-        selected.props("aria-pressed=true")
-        on_day(day)
 
     def describe(text: str) -> None:
         """Expose a date's coverage in a stable area below the map."""
@@ -109,11 +99,12 @@ def show_map(start: date, end: date, days: dict[date, Day],
                         status = row.status if row else "pending"
                         due = f"{row.stored_bars} of {row.expected_bars} due" if row else "0 of 0 due"
                         name = f"{day}, {DAY_STATES[status]}, {due}"
+                        summary = f"{name} · {row.day_bars} for the full day" if status == "in_progress" else name
                         cell = ui.element("button").classes(f"day-cell day-{status}")
-                        cell.props(f'type=button aria-label="{name}" aria-pressed=false title="{name}"')
-                        cell.on("focus", lambda value=name: describe(value), args=[])
-                        cell.on("mouseenter", lambda value=name: describe(value), args=[])
-                        cell.on("click", lambda value=day: select(value), args=[])
+                        cell.props(f'type=button aria-label="{name}" aria-pressed=false title="{summary}"')
+                        cell.on("focus", lambda value=summary: describe(value), args=[])
+                        cell.on("mouseenter", lambda value=summary: describe(value), args=[])
+                        cell.on("click", lambda value=day: on_day(value), args=[])
                         buttons[day] = cell
                     else:
                         ui.element("span").props("aria-hidden=true")
@@ -121,10 +112,10 @@ def show_map(start: date, end: date, days: dict[date, Day],
                     break
                 month = shift_month(month, 1)
     hint = ui.label().classes("day-hint").props('role=status aria-label="Focused day"')
-    return select
+    return buttons
 
 
-def show_gaps(days: Sequence[Day], on_day: Callable[[date], None]) -> None:
+def show_gaps(days: Sequence[Day], on_range: Callable[[date, date], None]) -> None:
     """List consecutive missing dates as a group and partial dates individually."""
     with ui.element("section").classes("catalog-card").props('aria-label="Days with gaps"'):
         ui.html("Days with gaps", tag="h2").classes("catalog-heading")
@@ -148,26 +139,33 @@ def show_gaps(days: Sequence[Day], on_day: Callable[[date], None]) -> None:
                 span = f"{first.date_utc} to {last.date_utc}" if multiple else str(first.date_utc)
                 state = f"{len(group)} missing days" if multiple else DAY_STATES[first.status]
                 with ui.element("li").props("role=listitem"):
-                    ui.label(span)
-                    state_label(first.status, state)
-                    ui.label(f"{sum(day.stored_bars for day in group):,} / "
-                             f"{sum(day.expected_bars for day in group):,} bars").classes("catalog-muted")
-                    ui.button("View first day" if multiple else "View day",
-                              on_click=lambda day=first.date_utc: on_day(day)).props("flat no-caps")
+                    row = ui.element("button").classes("gap-row").props('type=button')
+                    row.on("click", lambda a=first.date_utc, b=last.date_utc: on_range(a, b), args=[])
+                    with row:
+                        ui.label(span)
+                        state_label(first.status, state)
+                        ui.label(f"{sum(day.stored_bars for day in group):,} / "
+                                 f"{sum(day.expected_bars for day in group):,} bars").classes("catalog-muted")
 
 
-def show_day(day: date, states: Sequence[str]) -> None:
-    """Show all 96 quarter hours from the same snapshot as the map."""
-    stored = states.count("stored")
-    with ui.element("section").classes("catalog-card").props('aria-label="Day detail"'):
-        ui.html("Day detail", tag="h2").classes("catalog-heading")
-        ui.label(f"{day} UTC").classes("day-date")
-        ui.label(f"{stored} of {len(states)} due · {DAY_BARS} for the full day").classes("catalog-muted")
-        with ui.element("ul").classes("slot-list").props("role=list"):
-            for index in range(DAY_BARS):
-                minutes = index * 15
-                hour, minute = divmod(minutes, 60)
-                status = SLOT_STATES[states[index]] if index < len(states) else "Not due yet"
-                with ui.element("li").props("role=listitem"):
-                    ui.label(f"{hour:02d}:{minute:02d}")
-                    ui.label(status)
+def show_missing_dates(days: Sequence[Day], on_day: Callable[[date], None]) -> dict[date, ui.element]:
+    """List the earliest ten dates with due gaps and return their toggle buttons."""
+    buttons = {}
+    with ui.element("section").classes("catalog-card").props('aria-label="First 10 missing dates"'):
+        ui.html("First 10 missing dates", tag="h2").classes("catalog-heading")
+        if not days:
+            ui.label("No missing dates in this window.").classes("catalog-muted")
+        else:
+            with ui.element("ul").classes("missing-list").props("role=list"):
+                for day in days[:10]:
+                    missing = day.expected_bars - day.stored_bars
+                    count = f"{missing} missing {'bar' if missing == 1 else 'bars'}"
+                    with ui.element("li").props("role=listitem"):
+                        button = ui.element("button").classes("missing-date")
+                        button.props(f'type=button aria-pressed=false aria-label="{day.date_utc}, {count}"')
+                        button.on("click", lambda value=day.date_utc: on_day(value), args=[])
+                        with button:
+                            ui.label(str(day.date_utc))
+                            ui.label(count).classes("catalog-muted")
+                        buttons[day.date_utc] = button
+    return buttons

@@ -8,7 +8,7 @@ import sqlite3
 from nicegui import run, ui
 
 from calendar_view import DAY_STATES, STYLES as CALENDAR_STYLES
-from calendar_view import month_end, shift_month, show_day, show_gaps, show_map, state_label
+from calendar_view import month_end, shift_month, show_gaps, show_map, show_missing_dates, state_label
 from download import show_download
 from trade_o_matic.market_data.downloads import Downloads, Receipt, Request
 from trade_o_matic.market_data.store import Dataset, Day
@@ -31,7 +31,7 @@ STYLES = CALENDAR_STYLES + """
     .catalog .download-card { margin: 0; }
     .catalog .download-fields { grid-template-columns: 1fr; gap: 13px; }
     .catalog .download-action { background: #eff7f2 !important; color: #0e5a44 !important; border: 1px solid #a3c7b5; }
-    .day-date { font-weight: 650; display: block; }
+    .catalog .q-field--disabled .q-field__control { background: #ecefeb; }
     @media (max-width: 1130px) {
         .catalog-layout { grid-template-columns: minmax(0, 1fr); }
     }
@@ -50,14 +50,16 @@ async def show_catalog(downloads: Downloads) -> None:
         return store.catalog()
 
     def redraw(symbol: str | None, page: int = 0, *, adding: bool = False,
-               receipt: Receipt | None = None, request: Request | None = None) -> None:
+               receipt: Receipt | None = None, request: Request | None = None,
+               draft: tuple[str | None, str | None] | None = None) -> None:
         """Replace the current browser view with fresh navigation state."""
         container.clear()
         with container:
-            screen(symbol, page, adding=adding, receipt=receipt, request=request)
+            screen(symbol, page, adding=adding, receipt=receipt, request=request, draft=draft)
 
     def screen(symbol: str | None = None, page: int = 0, *, adding: bool = False,
-               receipt: Receipt | None = None, request: Request | None = None) -> None:
+               receipt: Receipt | None = None, request: Request | None = None,
+               draft: tuple[str | None, str | None] | None = None) -> None:
         """Render one pair and page, or the initial and add-pair forms."""
         nonlocal generation
         generation += 1
@@ -71,7 +73,8 @@ async def show_catalog(downloads: Downloads) -> None:
             saved = next((item for item in updated if item.symbol == submitted.symbol), None)
             if saved and ((symbol == saved.symbol and not adding) or result.added or result.already_stored):
                 same_end = dataset and saved.requested_end == dataset.requested_end and not adding
-                redraw(saved.symbol, page if same_end else 0, receipt=result, request=submitted)
+                redraw(saved.symbol, page if same_end else 0, receipt=result, request=submitted,
+                       draft=form.draft() if submitted.dates else None)
                 return True
             return False
 
@@ -86,7 +89,6 @@ async def show_catalog(downloads: Downloads) -> None:
                 first = max(dataset.requested_start, start_month)
                 last = min(dataset.requested_end, month_end(end_month))
                 days = snapshot.days(dataset.symbol, first, last)
-                slot_states = snapshot.slot_states(dataset.symbol, first, last)
         if adding or not dataset:
             if datasets:
                 back = dataset.symbol if dataset else datasets[0].symbol
@@ -96,11 +98,31 @@ async def show_catalog(downloads: Downloads) -> None:
             show_download(downloads, on_receipt=finished)
             return
 
-        def inspect(day: date) -> None:
-            """Replace the day detail without changing the range or page."""
-            detail.clear()
-            with detail:
-                show_day(day, slot_states.get(day, ()))
+        missing = [day for day in days if day.stored_bars < day.expected_bars]
+        gap_days = frozenset(day.date_utc for day in missing)
+        selected: frozenset[date] = frozenset()
+
+        def select(dates: frozenset[date]) -> None:
+            """Synchronize the calendar, missing-date shortcuts and download form."""
+            nonlocal selected
+            for day in selected ^ dates:
+                pressed = f"aria-pressed={'true' if day in dates else 'false'}"
+                cells[day].props(pressed)
+                if day in shortcuts:
+                    shortcuts[day].props(pressed)
+            selected = dates
+            form.select(selected, bool(selected & gap_days))
+
+        def toggle(day: date) -> None:
+            """Toggle one UTC day without changing other selections."""
+            if version == generation and not form.is_busy():
+                select(selected ^ {day})
+
+        def prefill(first_day: date, last_day: date) -> None:
+            """Replace the current selection with an editable gap range."""
+            if version == generation and not form.is_busy():
+                select(frozenset())
+                form.load_gap(first_day, last_day)
 
         with ui.element("div").classes("catalog"):
             with ui.element("div").classes("catalog-top"):
@@ -126,12 +148,15 @@ async def show_catalog(downloads: Downloads) -> None:
                     ).set_enabled(page > 0)
             with ui.element("div").classes("catalog-layout"):
                 with ui.element("div").classes("catalog-stack"):
-                    select = _show_coverage(first, last, days, dataset, inspect)
-                    show_gaps(days, select)
+                    cells = _show_coverage(first, last, days, dataset, toggle)
+                    show_gaps(days, prefill)
                 with ui.element("aside").classes("catalog-stack"):
-                    show_download(downloads, dataset.symbol, dates=(first, last), on_receipt=finished,
-                                  initial=(request, receipt) if request and receipt else None)
-                    detail = ui.element("div").classes("catalog-stack")
+                    form = show_download(downloads, dataset.symbol, dates=(first, last), on_receipt=finished,
+                                         initial=(request, receipt) if request and receipt else None,
+                                         draft=draft, on_clear=lambda: select(frozenset()))
+                    shortcuts = show_missing_dates(missing, toggle)
+        if request and request.dates and receipt and receipt.error:
+            select(request.dates.intersection(cells))
 
     try:
         datasets = await run.io_bound(evaluate)
@@ -142,7 +167,7 @@ async def show_catalog(downloads: Downloads) -> None:
 
 
 def _show_coverage(first: date, last: date, days: Sequence[Day], dataset: Dataset,
-                   inspect: Callable[[date], None]) -> Callable[[date], None]:
+                   toggle: Callable[[date], None]) -> dict[date, ui.element]:
     """Render coverage totals, evaluation time, legend and calendar."""
     stored = sum(day.stored_bars for day in days)
     expected = sum(day.expected_bars for day in days)
@@ -151,8 +176,8 @@ def _show_coverage(first: date, last: date, days: Sequence[Day], dataset: Datase
         ui.html("Candle coverage", tag="h2").classes("catalog-heading")
         ui.label(f"{stored:,} of {expected:,} bars · {expected - stored:,} missing bars · {len(days):,} days")
         ui.label(f"Evaluated {dataset.evaluated_at_utc:%Y-%m-%d %H:%M} UTC").classes("catalog-muted coverage-as-of")
-        select = show_map(first, last, {day.date_utc: day for day in days}, inspect)
+        cells = show_map(first, last, {day.date_utc: day for day in days}, toggle)
         with ui.element("div").classes("coverage-legend"):
             for state in ("complete", "partial", "missing", "in_progress"):
                 state_label(state, f"{DAY_STATES[state]} {counts[state]:,}")
-    return select
+    return cells

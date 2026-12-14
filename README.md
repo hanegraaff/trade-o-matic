@@ -27,7 +27,7 @@ docker compose up --build
 
 Open <http://127.0.0.1:8080>, enter a Binance.US Spot pair such as `BTCUSD` and inclusive UTC dates, and click **Download**. The result shows the candles added, already saved and still missing. Weekends count. A candle becomes eligible when its 15-minute interval closes.
 
-After the first candle is saved, tape-deck opens the coverage catalog. Choose a saved pair, move between twelve-month windows, or open a UTC day to inspect each quarter hour. **Add pair** opens the download form. Browsing saved coverage uses the local database.
+After the first candle is saved, tape-deck opens the coverage catalog. Choose a saved pair, move between twelve-month windows, or select UTC days to download just those dates. Click a gap row to load its bounds into the date inputs. The earliest ten gap dates are available as shortcuts. **Add pair** opens the download form. Browsing saved coverage uses the local database.
 
 The app uses Binance.US public market data without exchange credentials. Confirm your access and permission to retain data privately before downloading real candles. Private exchange verification is pending. [Binance.US candlestick endpoint](https://docs.binance.us/#get-candlestick-data)
 

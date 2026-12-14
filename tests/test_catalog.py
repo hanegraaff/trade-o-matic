@@ -119,7 +119,7 @@ class CatalogBrowserTests(browser.BrowserHarness):
     """Run the actual catalog and download form with a recording transport."""
 
     def test_sample_catalog_navigation(self):
-        """Verify gap detail, keyboard access, pair changes and calendar paging."""
+        """Verify missing dates, keyboard access, pair changes and calendar paging."""
         seed(Store(self.database))
         page = self._boot()
 
@@ -139,13 +139,11 @@ class CatalogBrowserTests(browser.BrowserHarness):
         expect(day).to_be_focused()
         expect(page.get_by_role("status", name="Focused day")).to_contain_text("93 of 96 due")
         day.press("Enter")
-        detail = page.get_by_role("region", name="Day detail")
-        for time_label in ("10:00", "10:15", "10:30"):
-            expect(detail.get_by_role("listitem").filter(has_text=time_label)).to_contain_text("Unchecked")
-        page.get_by_role("button", name="2026-11-19, Partial, 95 of 96 due").click()
-        expect(detail.get_by_role("listitem").filter(has_text="13:00")).to_contain_text("Checked without a bar")
-        page.get_by_role("button", name="2026-10-10, Complete, 96 of 96 due").click()
-        expect(detail).to_contain_text("96 of 96 due")
+        missing = page.get_by_role("region", name="First 10 missing dates")
+        expect(missing.get_by_role("listitem")).to_have_count(5)
+        expect(missing.get_by_role("button", name="2026-11-18, 3 missing bars")).to_have_attribute("aria-pressed", "true")
+        expect(missing.get_by_role("button", name="2026-11-19, 1 missing bar")).to_be_visible()
+        expect(page.get_by_role("region", name="Day detail")).to_have_count(0)
         self.assertEqual(self._recorded(), [])
 
         page.get_by_role("button", name="Add pair").click()
@@ -156,7 +154,7 @@ class CatalogBrowserTests(browser.BrowserHarness):
         page.get_by_role("combobox", name="Saved pair").click()
         page.get_by_role("option", name="BTCUSD", exact=False).click()
         expect(coverage).to_contain_text("34,748 of 35,040 bars")
-        expect(detail).to_have_count(0)
+        expect(page.get_by_role("button", name="Download range", exact=True)).to_be_enabled()
 
         page.get_by_label("Start date (UTC)", exact=True).fill("2026-12-08")
         page.get_by_label("End date (UTC)", exact=True).fill("2026-12-08")
@@ -177,13 +175,17 @@ class CatalogBrowserTests(browser.BrowserHarness):
         expect(coverage).to_contain_text("Evaluated 2026-12-12 10:00 UTC")
         # A later browser can evaluate the shared store while this map is still open.
         Store(self.database).refresh_coverage(datetime(2026, 12, 12, 11, tzinfo=timezone.utc))
-        page.get_by_role("button", name="2026-12-12, In progress, 40 of 40 due").click()
-        detail = page.get_by_role("region", name="Day detail")
-        expect(detail).to_contain_text("40 of 40 due · 96 for the full day")
-        expect(detail.get_by_role("listitem").filter(has_text="09:45")).to_contain_text("Saved")
-        expect(detail.get_by_role("listitem").filter(has_text="10:00")).to_contain_text("Not due yet")
+        day = page.get_by_role("button", name="2026-12-12, In progress, 40 of 40 due")
+        day.focus()
+        expect(page.get_by_role("status", name="Focused day")).to_contain_text("96 for the full day")
+        day.click()
+        expect(day).to_have_attribute("aria-pressed", "true")
+        expect(page.get_by_role("button", name="Download 1 day", exact=True)).to_be_disabled()
+        missing = page.get_by_role("region", name="First 10 missing dates")
+        expect(missing.get_by_role("listitem")).to_have_count(0)
         page.reload()
         page.wait_for_function("() => window.did_handshake === true")
         expect(coverage).to_contain_text("Evaluated 2026-12-12 11:00 UTC")
         expect(page.get_by_role("button", name="2026-12-12, Partial, 40 of 44 due")).to_be_visible()
+        expect(missing.get_by_role("button", name="2026-12-12, 4 missing bars")).to_be_visible()
         self.assertEqual(len(self._recorded()), 1)

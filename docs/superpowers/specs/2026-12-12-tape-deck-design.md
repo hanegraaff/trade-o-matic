@@ -42,7 +42,7 @@ flowchart LR
   B -->|No| C[Keep inputs and show why]
   B -->|Yes| D[Catalog]
   D --> E[Select dates]
-  E --> F[Fill gaps]
+  E --> F[Download chosen dates]
   F --> D
   D --> G[SQL or Jupyter]
 ```
@@ -62,17 +62,16 @@ flowchart LR
 
 | Gesture | Result |
 | --- | --- |
-| Click a day | Select it alone. Show its date, saved bars and missing 15-minute intervals next to **Fill gaps**. |
-| Ctrl-click or ⌘-click | Add or remove that date. Show **4 days selected** for four dates. Selection sends zero provider requests. |
-| Click a gap row | Select the date or the entire group. Adjust dates with the same modifier keys, or clear to enter a custom range. |
-| Clear | Restore the range form. Changing pairs also clears pending work. |
-| Download range | Extend history or fill unchecked slots in the chosen dates. Skip saved and already checked intervals. |
-| Fill all gaps | Retry every missing or partial interval for this pair in the displayed window, including prior empty results. Disable when complete. |
-| Fill gaps | Check only the missing intervals on the selected days, including prior empty results. Disable when no selected interval is missing. |
+| Click a calendar date or a missing-date shortcut | Toggle that date. The form disables its date inputs and shows **Download 1 day** or **Download N days** while any dates are selected. The action is disabled when the selection has no due gaps. |
+| Clear or uncheck the last date | Restore the editable date inputs and their draft values. Changing pairs or windows clears the selection. |
+| Click a gap row | Clear the selection and populate the editable start and end dates with the row's inclusive bounds. The exact loaded range can retry checked absences. Editing either input restores ordinary range behavior. |
+| Download range | Extend history or fill unchecked slots in a typed range. Skip saved and already checked intervals. |
+| Download selected days | Check missing intervals only on the chosen dates, including prior empty results. |
+| Fill all gaps | In Sprint 4, retry every missing or partial interval for the current pair in the displayed window. |
 
-Use deeper green `#00543c` and 19 px height on the 17 px desktop grid. Join adjacent selected dates within a row, break at unselected dates and keep the grid fixed. Selection uses solid fill without checkmarks. Accessible names and pressed state carry the same information. Touch toggles dates. A compact result reports added, already stored and unresolved counts. A remaining gap links back to the day.
+Use solid dark green `#00543c` and accessible pressed states for selected cells. Show the earliest ten UTC dates with due gaps in the visible window, with a missing-candle count and a shortcut to toggle each one. Keep hover and keyboard counts on the calendar. A compact result reports added, already stored and unresolved candles.
 
-The screenshots use synthetic data. Reset belongs to the preview. The shipped app starts empty. Keep visible copy to controls, dates, quantities, the legend, one shortcut hint and actionable feedback.
+The screenshots use synthetic data. Reset belongs to the preview. The shipped app starts empty. Keep visible copy to controls, dates, quantities, the legend and actionable feedback.
 
 ## How one download works
 

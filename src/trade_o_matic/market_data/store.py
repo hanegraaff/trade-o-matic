@@ -5,7 +5,6 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from importlib.resources import files
-from itertools import groupby
 from pathlib import Path
 import sqlite3
 
@@ -295,16 +294,3 @@ class CoverageSnapshot:
             (symbol, start.isoformat(), end.isoformat()),
         )
         return [Day(date.fromisoformat(row[0]), *row[1:5], datetime.fromisoformat(row[5])) for row in rows]
-
-    def slot_states(self, symbol: str, start: date, end: date) -> dict[date, tuple[str, ...]]:
-        """Read each eligible slot's state in UTC order for the selected window."""
-        rows = self._db.execute(
-            """
-            SELECT date_utc, status FROM coverage
-            WHERE symbol = ? AND date_utc BETWEEN ? AND ?
-            ORDER BY date_utc, timestamp_utc
-            """,
-            (symbol, start.isoformat(), end.isoformat()),
-        )
-        return {date.fromisoformat(day): tuple(state for _, state in slots)
-                for day, slots in groupby(rows, key=lambda row: row[0])}
