@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | [1](#sprint-1) | Download once and safely extend a history | — | Merged · [PR #3 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/3) |
 | [2](#sprint-2) | **Download 24/7 crypto history from Binance.US Spot** | 1 | Merged · [PR #5 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/5) |
-| [3](#sprint-3) | See which days are usable | 2 | Implementation on `codex/tape-deck-sprint-3` |
+| [3](#sprint-3) | See which days are usable | 2 | In review on `codex/tape-deck-sprint-3` · [PR #7 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/7) |
 | [4](#sprint-4) | Fill one gap, a selection or a whole year | 3 | Proposed |
 | [5](#sprint-5) | Inspect the database with SQL | 4 | Proposed |
 | [6](#sprint-6) | Open the same prices in Jupyter | 5 | Proposed |
