@@ -8,7 +8,7 @@ A local market data orchestrator for Python research. Download closed 15-minute 
 
 [Roadmap](ROADMAP.md) · [Detailed design](docs/superpowers/specs/2026-12-12-tape-deck-design.md) · **Design preview** with synthetic data
 
-The download workflow is available now. The coverage, gap repair, SQL and notebook sections preview planned work.
+The download and coverage workflows are available now. The design preview also shows the planned gap repair, SQL and notebook workflows.
 
 Binance.US Spot trades around the clock, so every full UTC day in the sample expects 96 candles, including weekends and holidays. Green marks complete data, striped amber marks partial data, and coral marks dates with zero saved candles. [Binance.US trading hours](https://www.binance.us/trading-rules)
 
@@ -27,6 +27,8 @@ docker compose up --build
 
 Open <http://127.0.0.1:8080>, enter a Binance.US Spot pair such as `BTCUSD` and inclusive UTC dates, and click **Download**. The result shows the candles added, already saved and still missing. Weekends count. A candle becomes eligible when its 15-minute interval closes.
 
+After the first candle is saved, tape-deck opens the coverage catalog. Choose a saved pair, move between twelve-month windows, or open a UTC day to inspect each quarter hour. **Add pair** opens the download form. Browsing saved coverage uses the local database.
+
 The app uses Binance.US public market data without exchange credentials. Confirm your access and permission to retain data privately before downloading real candles. Private exchange verification is pending. [Binance.US candlestick endpoint](https://docs.binance.us/#get-candlestick-data)
 
 SQLite lives in `.private/tape-deck/data/binance-us-spot.sqlite3` and survives container recreation. Existing databases from Sprint 1 are preserved in their original files. Set `TAPE_DECK_DATA_DIR` to use another private directory. Set `TAPE_DECK_RATE_LIMIT` to a positive value below 180 to reduce the per-minute request budget. Dates begin on January 1, 2017. Actual history varies by pair.
@@ -43,7 +45,7 @@ python3 -m playwright install chromium
 python3 -m unittest discover -s tests -v
 ```
 
-With Docker running, set `TAPE_DECK_TEST_DOCKER=1` for the same command to include the container recreation test. CI runs both browser tests. They use synthetic responses throughout.
+With Docker running, set `TAPE_DECK_TEST_DOCKER=1` for the same command to include the container recreation test. CI runs the browser and container tests with synthetic responses.
 
 ### One request from you
 

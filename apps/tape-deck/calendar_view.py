@@ -1,0 +1,173 @@
+"""Render a UTC coverage map and inspect its underlying candle slots."""
+
+from calendar import month_abbr, monthrange
+from collections.abc import Callable, Sequence
+from datetime import date, timedelta
+
+from nicegui import ui
+
+from trade_o_matic.market_data.schedule import DAY_BARS
+from trade_o_matic.market_data.store import Day
+
+DAY_STATES = {
+    "complete": "Complete", "partial": "Partial", "missing": "Missing",
+    "in_progress": "In progress", "pending": "Nothing due yet",
+}
+SLOT_STATES = {"stored": "Saved", "unchecked": "Unchecked", "no_bar": "Checked without a bar"}
+
+STYLES = """
+    .calendar-scroll { overflow-x: auto; padding: 4px; margin: 12px -4px 0; }
+    .calendar-grid {
+        display: grid; grid-template-columns: 74px repeat(31, minmax(18px, 1fr));
+        gap: 4px; align-items: center; min-width: 756px;
+        font: 12px ui-monospace, monospace;
+    }
+    .calendar-number { text-align: center; color: #546760; }
+    .calendar-month { font-weight: 680; }
+    .day-cell {
+        appearance: none; width: 100%; aspect-ratio: 1; min-height: 18px;
+        padding: 0; border-radius: 4px; border: 1px solid transparent; cursor: pointer;
+    }
+    .day-cell:focus-visible { outline: 2px solid #09533d; outline-offset: 1px; }
+    .day-cell[aria-pressed=true] { box-shadow: inset 0 0 0 2px #09533d; }
+    .day-complete { background: #d5e9df; border-color: #7eae95; }
+    .day-partial {
+        background: repeating-linear-gradient(135deg, #f8d382 0 4px, #9c6213 4px 7px);
+        border-color: #9c6213;
+    }
+    .day-missing { background: #ed9e8f; border-color: #a94432; }
+    .day-in_progress { border: 2px solid #2a8060; background: #fff; }
+    .day-pending { border-color: #acbdb4; background: #fff; }
+    .coverage-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; }
+    .state-label { display: inline-flex; align-items: center; gap: 7px; }
+    .state-marker { border-style: solid; border-width: 1px; width: 12px; height: 12px; border-radius: 3px; }
+    .day-hint { display: block; min-height: 20px; color: #4b6159; margin-top: 8px; font-size: 13px; }
+    .gap-list, .slot-list { list-style: none; margin: 12px 0 0; padding: 0; }
+    .gap-list li, .slot-list li {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+        gap: 4px 14px; padding: 9px 0; border-top: 1px solid #dce5dd;
+    }
+    .gap-list li { display: grid; grid-template-columns: minmax(155px, 1.4fr) 1fr 1fr auto; }
+    .gap-list .q-btn { margin-right: -8px; justify-self: end; }
+    @media (max-width: 650px) {
+        .gap-list li { grid-template-columns: 1fr auto; }
+    }
+    .slot-list { max-height: 310px; overflow: auto; }
+    .slot-list li { padding-right: 8px; }
+"""
+
+
+def shift_month(month: date, count: int) -> date:
+    """Shift a month by a signed number of months, returning its first day."""
+    year, offset = divmod(month.year * 12 + month.month - 1 + count, 12)
+    return date(year, offset + 1, 1)
+
+
+def month_end(month: date) -> date:
+    """Return the inclusive final date of the month."""
+    return month.replace(day=monthrange(month.year, month.month)[1])
+
+
+def state_label(state: str, text: str) -> None:
+    """Show a state marker with an equivalent text description."""
+    with ui.element("span").classes("state-label"):
+        ui.element("span").classes(f"state-marker day-{state}").props("aria-hidden=true")
+        ui.label(text)
+
+
+def show_map(start: date, end: date, days: dict[date, Day],
+             on_day: Callable[[date], None]) -> Callable[[date], None]:
+    """Draw one cell per tracked date and expose its count on hover or focus."""
+    buttons = {}
+    selected = None
+
+    def select(day: date) -> None:
+        """Update the pressed cell and display its detail."""
+        nonlocal selected
+        if selected is not None:
+            selected.props("aria-pressed=false")
+        selected = buttons[day]
+        selected.props("aria-pressed=true")
+        on_day(day)
+
+    def describe(text: str) -> None:
+        """Expose a date's coverage in a stable area below the map."""
+        hint.set_text(text)
+
+    with ui.element("div").classes("calendar-scroll"):
+        with ui.element("div").classes("calendar-grid"):
+            ui.label("Month")
+            for number in range(1, 32):
+                ui.label(str(number)).classes("calendar-number")
+            month = start.replace(day=1)
+            while month <= end:
+                ui.label(f"{month_abbr[month.month]} {month.year}").classes("calendar-month")
+                length = month_end(month).day
+                for number in range(1, 32):
+                    if number <= length and start <= (day := month.replace(day=number)) <= end:
+                        row = days.get(day)
+                        status = row.status if row else "pending"
+                        due = f"{row.stored_bars} of {row.expected_bars} due" if row else "0 of 0 due"
+                        name = f"{day}, {DAY_STATES[status]}, {due}"
+                        cell = ui.element("button").classes(f"day-cell day-{status}")
+                        cell.props(f'type=button aria-label="{name}" aria-pressed=false title="{name}"')
+                        cell.on("focus", lambda value=name: describe(value), args=[])
+                        cell.on("mouseenter", lambda value=name: describe(value), args=[])
+                        cell.on("click", lambda value=day: select(value), args=[])
+                        buttons[day] = cell
+                    else:
+                        ui.element("span").props("aria-hidden=true")
+                if month.year == end.year and month.month == end.month:
+                    break
+                month = shift_month(month, 1)
+    hint = ui.label().classes("day-hint").props('role=status aria-label="Focused day"')
+    return select
+
+
+def show_gaps(days: Sequence[Day], on_day: Callable[[date], None]) -> None:
+    """List consecutive missing dates as a group and partial dates individually."""
+    with ui.element("section").classes("catalog-card").props('aria-label="Days with gaps"'):
+        ui.html("Days with gaps", tag="h2").classes("catalog-heading")
+        groups = []
+        for day in days:
+            if day.status == "partial":
+                groups.append([day])
+            elif day.status == "missing":
+                previous = groups[-1][-1] if groups else None
+                if previous and previous.status == "missing" and day.date_utc - previous.date_utc == timedelta(days=1):
+                    groups[-1].append(day)
+                else:
+                    groups.append([day])
+        if not groups:
+            ui.label("No gaps in this window.").classes("catalog-muted")
+            return
+        with ui.element("ul").classes("gap-list").props("role=list"):
+            for group in reversed(groups):
+                first, last = group[0], group[-1]
+                multiple = first != last
+                span = f"{first.date_utc} to {last.date_utc}" if multiple else str(first.date_utc)
+                state = f"{len(group)} missing days" if multiple else DAY_STATES[first.status]
+                with ui.element("li").props("role=listitem"):
+                    ui.label(span)
+                    state_label(first.status, state)
+                    ui.label(f"{sum(day.stored_bars for day in group):,} / "
+                             f"{sum(day.expected_bars for day in group):,} bars").classes("catalog-muted")
+                    ui.button("View first day" if multiple else "View day",
+                              on_click=lambda day=first.date_utc: on_day(day)).props("flat no-caps")
+
+
+def show_day(day: date, states: Sequence[str]) -> None:
+    """Show all 96 quarter hours from the same snapshot as the map."""
+    stored = states.count("stored")
+    with ui.element("section").classes("catalog-card").props('aria-label="Day detail"'):
+        ui.html("Day detail", tag="h2").classes("catalog-heading")
+        ui.label(f"{day} UTC").classes("day-date")
+        ui.label(f"{stored} of {len(states)} due · {DAY_BARS} for the full day").classes("catalog-muted")
+        with ui.element("ul").classes("slot-list").props("role=list"):
+            for index in range(DAY_BARS):
+                minutes = index * 15
+                hour, minute = divmod(minutes, 60)
+                status = SLOT_STATES[states[index]] if index < len(states) else "Not due yet"
+                with ui.element("li").props("role=listitem"):
+                    ui.label(f"{hour:02d}:{minute:02d}")
+                    ui.label(status)

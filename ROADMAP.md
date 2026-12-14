@@ -2,15 +2,15 @@
 
 ## Next milestone · tape-deck
 
-**Sprint 2 moves the whole project to crypto on Binance.US Spot.** Choose a pair and inclusive UTC dates. tape-deck checks local coverage, batches the missing 15-minute candles and resumes interrupted downloads. A repeat of a completed range stays local.
+**Download and inspect local Binance.US Spot history.** Choose a pair and inclusive UTC dates. tape-deck checks local coverage, batches the missing 15-minute candles and resumes interrupted downloads. A repeat of a completed range stays local.
 
 [Design and data contracts](docs/superpowers/specs/2026-12-12-tape-deck-design.md) · [Portfolio and current setup](README.md)
 
 | Sprint | What you can do at the end | Depends on | Status |
 | --- | --- | --- | --- |
 | [1](#sprint-1) | Download once and safely extend a history | — | Merged · [PR #3 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/3) |
-| [2](#sprint-2) | **Download 24/7 crypto history from Binance.US Spot** | 1 | In review on `codex/tape-deck-sprint-2` · [PR #5 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/5) |
-| [3](#sprint-3) | See which days are usable | 2 | Proposed |
+| [2](#sprint-2) | **Download 24/7 crypto history from Binance.US Spot** | 1 | Merged · [PR #5 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/5) |
+| [3](#sprint-3) | See which days are usable | 2 | Implementation on `codex/tape-deck-sprint-3` |
 | [4](#sprint-4) | Fill one gap, a selection or a whole year | 3 | Proposed |
 | [5](#sprint-5) | Inspect the database with SQL | 4 | Proposed |
 | [6](#sprint-6) | Open the same prices in Jupyter | 5 | Proposed |

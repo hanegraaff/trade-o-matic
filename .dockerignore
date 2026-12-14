@@ -11,3 +11,5 @@
 !apps/tape-deck/Dockerfile
 !apps/tape-deck/main.py
 !apps/tape-deck/download.py
+!apps/tape-deck/catalog.py
+!apps/tape-deck/calendar_view.py
