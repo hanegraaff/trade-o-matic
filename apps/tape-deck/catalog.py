@@ -51,21 +51,21 @@ async def show_catalog(downloads: Downloads) -> None:
 
     def redraw(symbol: str | None, page: int = 0, *, adding: bool = False,
                receipt: Receipt | None = None, request: Request | None = None,
-               draft: RangeDraft | None = None) -> None:
+               draft: RangeDraft | None = None, selection: frozenset[date] = frozenset()) -> None:
         """Replace the current browser view with fresh navigation state."""
         container.clear()
         with container:
-            screen(symbol, page, adding=adding, receipt=receipt, request=request, draft=draft)
+            screen(symbol, page, adding=adding, receipt=receipt, request=request, draft=draft, selection=selection)
 
     def screen(symbol: str | None = None, page: int = 0, *, adding: bool = False,
                receipt: Receipt | None = None, request: Request | None = None,
-               draft: RangeDraft | None = None) -> None:
+               draft: RangeDraft | None = None, selection: frozenset[date] = frozenset()) -> None:
         """Render one pair and page, or the initial and add-pair forms."""
         nonlocal generation
         generation += 1
         version = generation
 
-        async def finished(submitted: Request, result: Receipt) -> bool:
+        async def finished(submitted: Request, result: Receipt, submitted_selection: frozenset[date]) -> bool:
             """Refresh saved coverage after a download if this screen is still current."""
             updated = await run.io_bound(evaluate)
             if version != generation:
@@ -74,7 +74,8 @@ async def show_catalog(downloads: Downloads) -> None:
             if saved and ((symbol == saved.symbol and not adding) or result.added or result.already_stored):
                 same_end = dataset and saved.requested_end == dataset.requested_end and not adding
                 redraw(saved.symbol, page if same_end else 0, receipt=result, request=submitted,
-                       draft=form.draft() if dataset and not adding else None)
+                       draft=form.draft() if dataset and not adding else None,
+                       selection=submitted_selection if result.error else frozenset())
                 return True
             return False
 
@@ -151,12 +152,17 @@ async def show_catalog(downloads: Downloads) -> None:
                     cells = _show_coverage(first, last, days, dataset, toggle)
                     show_gaps(days, prefill)
                 with ui.element("aside").classes("catalog-stack"):
+                    visible_repair = (
+                        Request(dataset.symbol, first, last, dates=frozenset(cells), retry_gaps=True)
+                        if gap_days else None
+                    )
                     form = show_download(downloads, dataset.symbol, dates=(first, last), on_receipt=finished,
                                          initial=(request, receipt) if request and receipt else None,
-                                         draft=draft, on_clear=lambda: select(frozenset()))
+                                         draft=draft, on_clear=lambda: select(frozenset()),
+                                         visible_repair=visible_repair)
                     shortcuts = show_missing_dates(missing, toggle)
-        if request and request.dates and receipt and receipt.error:
-            select(request.dates.intersection(cells))
+        if selection:
+            select(selection.intersection(cells))
 
     try:
         datasets = await run.io_bound(evaluate)

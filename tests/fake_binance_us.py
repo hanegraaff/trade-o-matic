@@ -65,7 +65,7 @@ class RecordingBinanceUS:
         return self.respond(request)
 
 
-def serve_fixture(directory, port, evaluated=None):
+def serve_fixture(directory, port, evaluated=None, omit_once=None):
     """Serve the production UI with deterministic candle responses on loopback."""
     import json
     from pathlib import Path
@@ -81,10 +81,12 @@ def serve_fixture(directory, port, evaluated=None):
 
     requests = Path(directory) / "calls.jsonl"
     empty_returned = False
+    omitted_open = int(omit_once) if omit_once is not None else None
 
     def respond(call):
         """Log request parameters and return the requested success or error fixture."""
         nonlocal empty_returned
+        nonlocal omitted_open
         params = dict(call.url.params)
         with requests.open("a") as output:
             output.write(json.dumps(params) + "\n")
@@ -93,7 +95,11 @@ def serve_fixture(directory, port, evaluated=None):
         if params["symbol"] == "EMPTY" and not empty_returned:
             empty_returned = True
             return httpx.Response(200, json=[])
-        return httpx.Response(200, json=matching_rows(params))
+        rows = matching_rows(params)
+        if any(row[0] == omitted_open for row in rows):
+            rows = [row for row in rows if row[0] != omitted_open]
+            omitted_open = None
+        return httpx.Response(200, json=rows)
 
     clock = Clock(reference=datetime.fromisoformat(evaluated) if evaluated else NOW)
     provider = BinanceUS(transport=httpx.MockTransport(respond), now=clock.now,
