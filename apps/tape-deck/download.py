@@ -12,13 +12,21 @@ from trade_o_matic.market_data.downloads import Downloads, Receipt, Request
 
 
 @dataclass(frozen=True, slots=True)
+class RangeDraft:
+    """Save the editable dates and whether a gap row set their exact bounds."""
+
+    values: tuple[str | None, str | None]
+    gap: tuple[date, date] | None
+
+
+@dataclass(frozen=True, slots=True)
 class RangeForm:
     """Controls the calendar and gap rows can use on the visible download form."""
 
     select: Callable[[frozenset[date], bool], None]
     load_gap: Callable[[date, date], None]
     is_busy: Callable[[], bool]
-    draft: Callable[[], tuple[str | None, str | None]]
+    draft: Callable[[], RangeDraft]
 
 
 def _receipt_text(receipt: Receipt) -> str:
@@ -49,7 +57,7 @@ def show_download(
     downloads: Downloads, symbol: str | None = None, *, dates: tuple[date, date] | None = None,
     on_receipt: Callable[[Request, Receipt], Awaitable[bool]] | None = None,
     initial: tuple[Request, Receipt] | None = None,
-    draft: tuple[str | None, str | None] | None = None,
+    draft: RangeDraft | None = None,
     on_clear: Callable[[], None] | None = None,
 ) -> RangeForm:
     """Show a pair entry form or a range form bound to a saved pair."""
@@ -57,7 +65,7 @@ def show_download(
     empty_range = None
     selected = frozenset()
     can_download = True
-    gap_range = None
+    gap_range = draft.gap if draft else None
     default_action = "Download range" if symbol else "Download"
 
     def update_controls() -> None:
@@ -82,6 +90,7 @@ def show_download(
     def load_gap(first: date, last: date) -> None:
         """Copy the gap bounds into the editable inputs and allow checked slots to retry."""
         nonlocal gap_range
+        edited(None)
         start.set_value(str(first))
         end.set_value(str(last))
         gap_range = first, last
@@ -97,9 +106,9 @@ def show_download(
         """Return whether the form is waiting on a download."""
         return busy
 
-    def range_values() -> tuple[str | None, str | None]:
-        """Return the current range inputs, including partially filled drafts."""
-        return start.value, end.value
+    def save_draft() -> RangeDraft:
+        """Keep the editable range and its retry intent when selected days run."""
+        return RangeDraft((start.value, end.value), gap_range)
 
     def show_receipt(request: Request, receipt: Receipt) -> None:
         """Show the outcome and permit an explicit retry of completed empty checks."""
@@ -153,7 +162,9 @@ def show_download(
     pair = None
     if initial and initial[0].dates is None:
         dates = initial[0].start, initial[0].end
-    values = draft if draft is not None else tuple(map(str, dates)) if dates else (None, None)
+    values = tuple(map(str, dates)) if dates else (None, None)
+    if draft:
+        values = draft.values
     classes = "download-card catalog-card" if symbol else "download-card"
     with ui.element("section").classes(classes).props('aria-label="Download historical prices"'):
         if symbol:
@@ -187,4 +198,4 @@ def show_download(
                 gap_range = request.start, request.end
             show_receipt(request, receipt)
         update_controls()
-    return RangeForm(select, load_gap, is_busy, range_values)
+    return RangeForm(select, load_gap, is_busy, save_draft)

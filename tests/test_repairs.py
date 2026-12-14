@@ -70,12 +70,32 @@ class RepairBrowserTests(BrowserHarness):
         self._submit(page, "2026-11-19", "2026-11-19")
         expect(page.get_by_role("status", name="Download result")).to_contain_text("0 HTTP attempts")
         gaps.get_by_role("button", name="2026-11-19", exact=False).click()
+        page.get_by_role("button", name="2026-11-18, Partial, 93 of 96 due").click()
+        page.get_by_role("button", name="Download 1 day", exact=True).click()
+        expect(page.get_by_role("status", name="Download result")).to_contain_text("3 candles added")
+        expect(start).to_have_value("2026-11-19")
+        expect(end).to_have_value("2026-11-19")
         page.get_by_role("button", name="Download range", exact=True).click()
         expect(page.get_by_role("status", name="Download result")).to_contain_text("1 candle added")
-        self.assertEqual(len(self._recorded()), 2)
+        self.assertEqual(len(self._recorded()), 3)
         row = self._recorded()[-1]
         stamp = int(datetime.fromisoformat("2026-11-19T13:00:00+00:00").timestamp()) * 1000
         self.assertEqual((row["startTime"], row["endTime"]), (str(stamp), str(stamp + 899_999)))
+
+    def test_loaded_gap_range_can_retry_after_empty_response(self):
+        """Keep explicit retry enabled when the exchange still has no remaining candle."""
+        seed(Store(self.database), "EMPTY")
+        page = self._boot()
+        gaps = page.get_by_role("region", name="Days with gaps")
+        gaps.get_by_role("button", name="2026-11-19", exact=False).click()
+        download = page.get_by_role("button", name="Download range", exact=True)
+        result = page.get_by_role("status", name="Download result")
+        download.click()
+        expect(result).to_contain_text("0 candles added")
+        expect(result).to_contain_text("1 HTTP attempts")
+        download.click()
+        expect(result).to_contain_text("1 candle added")
+        self.assertEqual(len(self._recorded()), 2)
 
     def test_first_ten_gap_dates(self):
         """List the earliest ten dates, including gaps between non-overlapping downloads."""

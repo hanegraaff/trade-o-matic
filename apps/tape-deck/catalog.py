@@ -9,7 +9,7 @@ from nicegui import run, ui
 
 from calendar_view import DAY_STATES, STYLES as CALENDAR_STYLES
 from calendar_view import month_end, shift_month, show_gaps, show_map, show_missing_dates, state_label
-from download import show_download
+from download import RangeDraft, show_download
 from trade_o_matic.market_data.downloads import Downloads, Receipt, Request
 from trade_o_matic.market_data.store import Dataset, Day
 
@@ -51,7 +51,7 @@ async def show_catalog(downloads: Downloads) -> None:
 
     def redraw(symbol: str | None, page: int = 0, *, adding: bool = False,
                receipt: Receipt | None = None, request: Request | None = None,
-               draft: tuple[str | None, str | None] | None = None) -> None:
+               draft: RangeDraft | None = None) -> None:
         """Replace the current browser view with fresh navigation state."""
         container.clear()
         with container:
@@ -59,7 +59,7 @@ async def show_catalog(downloads: Downloads) -> None:
 
     def screen(symbol: str | None = None, page: int = 0, *, adding: bool = False,
                receipt: Receipt | None = None, request: Request | None = None,
-               draft: tuple[str | None, str | None] | None = None) -> None:
+               draft: RangeDraft | None = None) -> None:
         """Render one pair and page, or the initial and add-pair forms."""
         nonlocal generation
         generation += 1
@@ -74,7 +74,7 @@ async def show_catalog(downloads: Downloads) -> None:
             if saved and ((symbol == saved.symbol and not adding) or result.added or result.already_stored):
                 same_end = dataset and saved.requested_end == dataset.requested_end and not adding
                 redraw(saved.symbol, page if same_end else 0, receipt=result, request=submitted,
-                       draft=form.draft() if submitted.dates else None)
+                       draft=form.draft() if dataset and not adding else None)
                 return True
             return False
 
