@@ -21,13 +21,16 @@ class Clock:
         return self.reference + timedelta(seconds=self.elapsed)
 
     def monotonic(self):
+        """Return the simulated elapsed seconds for request pacing."""
         return self.elapsed
 
     def sleep(self, seconds):
+        """Advance the simulated clock by the requested seconds."""
         self.elapsed += seconds
 
 
 def bar(open_time):
+    """Build a synthetic exchange candle opening at the supplied epoch millisecond."""
     return [
         open_time, "100.0000000000000001", "102.00", "99.00", "101.00", "0.00000001",
         open_time + 899_999, "0.00000101", 1, "0.00000001", "0.00000101", "0",
@@ -35,13 +38,16 @@ def bar(open_time):
 
 
 def matching_rows(params):
+    """Generate synthetic candles for the page's time bounds and row limit."""
     start = int(params["startTime"])
     end = int(params["endTime"])
     return [bar(stamp) for stamp in range(start, end + 1, 900_000)][:int(params["limit"])]
 
 
 class RecordingBinanceUS:
+    """Record requests and attempt times before returning synthetic responses."""
     def __init__(self, clock, respond=None):
+        """Start an empty request log with a clock and optional response handler."""
         self.clock = clock
         self.respond = respond or self.complete
         self.requests = []
@@ -49,9 +55,11 @@ class RecordingBinanceUS:
 
     @staticmethod
     def complete(request):
+        """Return a populated response for the requested candle page."""
         return httpx.Response(200, json=matching_rows(request.url.params))
 
     def __call__(self, request):
+        """Record the request and forward it to the fixture's response handler."""
         self.requests.append(request)
         self.times.append(self.clock.monotonic())
         return self.respond(request)
@@ -75,6 +83,7 @@ def serve_fixture(directory, port, evaluated=None):
     empty_returned = False
 
     def respond(call):
+        """Log request parameters and return the requested success or error fixture."""
         nonlocal empty_returned
         params = dict(call.url.params)
         with requests.open("a") as output:
