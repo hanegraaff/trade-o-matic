@@ -55,10 +55,11 @@ def _receipt_text(receipt: Receipt) -> str:
 
 def show_download(
     downloads: Downloads, symbol: str | None = None, *, dates: tuple[date, date] | None = None,
-    on_receipt: Callable[[Request, Receipt], Awaitable[bool]] | None = None,
+    on_receipt: Callable[[Request, Receipt, frozenset[date]], Awaitable[bool]] | None = None,
     initial: tuple[Request, Receipt] | None = None,
     draft: RangeDraft | None = None,
     on_clear: Callable[[], None] | None = None,
+    visible_repair: Request | None = None,
 ) -> RangeForm:
     """Show a pair entry form or a range form bound to a saved pair."""
     busy = False
@@ -73,6 +74,8 @@ def show_download(
         for control in fields:
             control.set_enabled(not busy and not selected)
         download.set_enabled(not busy and can_download)
+        if fill_gaps is not None:
+            fill_gaps.set_enabled(not busy and visible_repair is not None)
         count = len(selected)
         download.set_text(f"Download {count} {'day' if count == 1 else 'days'}" if count else default_action)
         if clear is not None:
@@ -119,15 +122,16 @@ def show_download(
             empty_range = replace(request, retry_gaps=False)
             retry.set_visibility(True)
 
-    async def submit(retry_gaps=False):
+    async def submit(retry_gaps: bool = False, *, request: Request | None = None) -> None:
         """Validate the dates, wait for the download and publish its receipt."""
         nonlocal busy, empty_range
-        if busy or not can_download:
+        if busy or download.is_deleted or (request is None and not can_download):
             return
+        submitted_selection = selected if request is None else frozenset()
         try:
-            if selected:
+            if request is None and selected:
                 request = Request(symbol, min(selected), max(selected), dates=selected, retry_gaps=True)
-            else:
+            elif request is None:
                 if not start.value or not end.value:
                     raise ValueError("Enter a start date and an end date.")
                 bounds = date.fromisoformat(start.value), date.fromisoformat(end.value)
@@ -149,7 +153,7 @@ def show_download(
         status.set_visibility(True)
         try:
             receipt = await asyncio.shield(asyncio.wrap_future(downloads.submit(request)))
-            if not on_receipt or not await on_receipt(request, receipt):
+            if not on_receipt or not await on_receipt(request, receipt, submitted_selection):
                 show_receipt(request, receipt)
         except sqlite3.Error:
             status.set_text("Could not access the local price database. Check the data directory and try again.")
@@ -186,6 +190,11 @@ def show_download(
             download = ui.button(default_action, on_click=lambda: submit(), icon="south")
             download.props("no-caps unelevated").classes("download-action")
         clear = ui.button("Clear selection", on_click=on_clear).props("no-caps flat") if on_clear else None
+        fill_gaps = None
+        if symbol:
+            fill_gaps = ui.button(
+                "Fill all gaps", on_click=(lambda: submit(request=visible_repair)) if visible_repair else None,
+            ).props("no-caps flat")
         status = ui.label().props('role=status aria-label="Download result" aria-live=polite').classes("download-status")
         status.set_visibility(False)
         retry = ui.button("Retry empty range", on_click=lambda: submit(True)).props("no-caps flat")
