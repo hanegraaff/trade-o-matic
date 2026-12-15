@@ -7,6 +7,7 @@ from pathlib import Path
 from nicegui import app, ui
 
 from catalog import STYLES as CATALOG_STYLES, show_catalog
+from sql_workspace import STYLES as SQL_STYLES, show_sql_workspace
 from trade_o_matic.market_data.binance_us import BinanceUS
 from trade_o_matic.market_data.downloads import Downloads
 from trade_o_matic.market_data.store import DATABASE_NAME, Store
@@ -55,19 +56,30 @@ STYLES = """
 """
 
 
+def _masthead(styles: str) -> None:
+    """Apply the tape-deck palette and render the shared header."""
+    ui.colors(primary="#10694f")
+    ui.add_css(STYLES + CATALOG_STYLES + styles)
+    with ui.element("header").classes("masthead"):
+        with ui.element("div").classes("brand-mark").props("aria-hidden=true"):
+            for _ in range(4):
+                ui.element("span")
+        ui.html("tape-deck", tag="h1").classes("wordmark")
+
+
 def run(downloads: Downloads, *, port: int = 8080) -> None:
     """Serve the tape-deck UI and close its resources on shutdown."""
     @ui.page("/")
-    async def index():
-        """Show the current local history or the empty-store download form."""
-        ui.colors(primary="#10694f")
-        ui.add_css(STYLES + CATALOG_STYLES)
-        with ui.element("header").classes("masthead"):
-            with ui.element("div").classes("brand-mark").props("aria-hidden=true"):
-                for _ in range(4):
-                    ui.element("span")
-            ui.html("tape-deck", tag="h1").classes("wordmark")
-        await show_catalog(downloads)
+    async def index(pair: str = ""):
+        """Show the requested saved pair or the empty-store download form."""
+        _masthead("")
+        await show_catalog(downloads, pair)
+
+    @ui.page("/sql")
+    async def sql_workspace(pair: str = ""):
+        """Open the offline SQL workspace for the requested saved pair."""
+        _masthead(SQL_STYLES)
+        await show_sql_workspace(downloads.store, pair)
 
     def close():
         """Finish queued work and close the exchange client."""

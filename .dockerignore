@@ -5,6 +5,7 @@
 !src/trade_o_matic/market_data/binance_us.py
 !src/trade_o_matic/market_data/downloads.py
 !src/trade_o_matic/market_data/planner.py
+!src/trade_o_matic/market_data/queries.py
 !src/trade_o_matic/market_data/schedule.py
 !src/trade_o_matic/market_data/store.py
 !src/trade_o_matic/market_data/schema.sql
@@ -13,3 +14,4 @@
 !apps/tape-deck/download.py
 !apps/tape-deck/catalog.py
 !apps/tape-deck/calendar_view.py
+!apps/tape-deck/sql_workspace.py

@@ -8,7 +8,7 @@ A local market data orchestrator for Python research. Download closed 15-minute 
 
 [Roadmap](ROADMAP.md) · [Detailed design](docs/superpowers/specs/2026-12-12-tape-deck-design.md) · **Design preview** with synthetic data
 
-The download and coverage workflows are available now. The design preview also shows the planned gap repair, SQL and notebook workflows.
+Download candles, repair coverage gaps and explore the saved history with SQL. The notebook workflow is planned.
 
 Binance.US Spot trades around the clock, so every full UTC day in the sample expects 96 candles, including weekends and holidays. Green marks complete data, striped amber marks partial data, and coral marks dates with zero saved candles. [Binance.US trading hours](https://www.binance.us/trading-rules)
 
@@ -28,6 +28,8 @@ docker compose up --build
 Open <http://127.0.0.1:8080>, enter a Binance.US Spot pair such as `BTCUSD` and inclusive UTC dates, and click **Download**. The result shows the candles added, already saved and still missing. Weekends count. A candle becomes eligible when its 15-minute interval closes.
 
 After the first candle is saved, tape-deck opens the coverage catalog. Choose a saved pair, move between twelve-month windows, or select UTC days to download just those dates. Click a gap row to load its bounds into the date inputs. The earliest ten gap dates are available as shortcuts. **Add pair** opens the download form. Browsing saved coverage uses the local database.
+
+Open **SQL workspace** from the catalog to run **Latest prices**, **Gap days**, **Missing intervals** or **Bars per day** for the selected pair. Edit the preset or query any of the four relations listed under **SQLite schema**. The workspace binds `:pair` to the selected pair. Queries run offline against saved data, with a two-second limit and a preview of up to 100 rows. Custom queries support a set of built-in SQLite functions. SQL statements, individual values and rows have a 64 KiB limit.
 
 The app uses Binance.US public market data without exchange credentials. Confirm your access and permission to retain data privately before downloading real candles. Private exchange verification is pending. [Binance.US candlestick endpoint](https://docs.binance.us/#get-candlestick-data)
 
@@ -78,13 +80,7 @@ flowchart LR
     B --> E[JupyterLab]
 ```
 
-Read the same prices offline in SQL or Python. A notebook gets the rows on disk, even when it asks for a wider range.
-
-```python
-from trade_o_matic.market_data import read_bars
-
-prices = read_bars("BTCUSD", "2026-10-01", "2026-10-31")
-```
+SQL reads the saved prices offline. The planned JupyterLab integration will read the same history from Python.
 
 <details>
 <summary>Preview the SQL workspace</summary>
