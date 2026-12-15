@@ -27,6 +27,7 @@ STYLES = CALENDAR_STYLES + """
     }
     .catalog-heading { margin: 0 0 7px; font-size: 22px; font-weight: 720; line-height: 1.2; }
     .catalog-muted { color: #4b6159; }
+    .catalog .nicegui-link { color: #0e5a44; text-underline-offset: 3px; }
     .coverage-as-of { display: block; margin-top: 4px; font-size: 12px; }
     .catalog .download-card { margin: 0; }
     .catalog .download-fields { grid-template-columns: 1fr; gap: 13px; }
@@ -38,8 +39,8 @@ STYLES = CALENDAR_STYLES + """
 """
 
 
-async def show_catalog(downloads: Downloads) -> None:
-    """Load the local catalog for this browser or show the first-download form."""
+async def show_catalog(downloads: Downloads, pair: str = "") -> None:
+    """Load the requested saved pair, the first saved pair, or the download form."""
     store = downloads.store
     generation = 0
     database_error = "Could not access the local price database. Check the data directory and reload."
@@ -138,6 +139,7 @@ async def show_catalog(downloads: Downloads) -> None:
                     ui.button("Add pair", icon="add", on_click=lambda: redraw(dataset.symbol, page, adding=True)).props(
                         "flat no-caps"
                     )
+                    ui.link("SQL workspace", f"/sql?pair={dataset.symbol}")
                 with ui.element("div").classes("catalog-pager"):
                     ui.button(icon="chevron_left", on_click=lambda: redraw(symbol, page + 1)).props(
                         'flat round aria-label="Previous year"'
@@ -167,7 +169,8 @@ async def show_catalog(downloads: Downloads) -> None:
     try:
         datasets = await run.io_bound(evaluate)
         container = ui.element("div").classes("w-full")
-        redraw(datasets[0].symbol if datasets else None)
+        first_pair = datasets[0].symbol if datasets else None
+        redraw(next((item.symbol for item in datasets if item.symbol == pair), first_pair))
     except sqlite3.Error:
         ui.label(database_error).props("role=alert")
 
