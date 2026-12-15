@@ -27,7 +27,7 @@ class ResearchContainerTests(BrowserHarness):
             "command": ["python", "/test-fixture/fake_binance_us.py", "/data", "8080"],
             "volumes": [f"{FIXTURE}:/test-fixture/fake_binance_us.py:ro"],
         }}}))
-        project = "tape-deck-research-test-" + self.directory.name.lower()
+        project = "tape-deck-research-test-" + self.directory.name.lower().replace("_", "-")
         compose = ["docker", "compose", "-p", project, "-f", "compose.yaml", "-f", str(override)]
         environment = {
             **os.environ,
