@@ -165,7 +165,7 @@ days = read_daily_coverage("BTCUSD", "2026-11-16", "2026-11-20")
 slots = read_coverage("BTCUSD", "2026-11-19", "2026-11-19")
 ```
 
-These proposed functions return pandas DataFrames ordered by date and time. Use inclusive UTC dates. Missing history yields a partial result or an empty frame with the same columns. A second read picks up completed downloads. Each read is local. Direct SQL and the functions use the same named relations and database location. A future engine change can replace the storage adapter while keeping these names and Python signatures. Engine-specific SQL may need translation.
+These functions return pandas DataFrames ordered by date and time. Use inclusive UTC dates. Missing history yields a partial result or an empty frame with the same columns. A second read picks up completed downloads. Each read is local. Direct SQL and the functions use the same named relations and database location. A future engine change can replace the storage adapter while keeping these names and Python signatures. Engine-specific SQL may need translation.
 
 ## Where it runs
 

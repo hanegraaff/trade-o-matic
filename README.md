@@ -6,9 +6,9 @@
 
 A local market data orchestrator for Python research. Download closed 15-minute candles for Binance.US Spot pairs and keep a private copy for local research.
 
-[Roadmap](ROADMAP.md) · [Detailed design](docs/superpowers/specs/2026-12-12-tape-deck-design.md) · **Design preview** with synthetic data
+[Roadmap](ROADMAP.md) · [Detailed design](docs/superpowers/specs/2026-12-12-tape-deck-design.md) · Screenshots use synthetic data
 
-Download candles, repair coverage gaps and explore the saved history with SQL. The notebook workflow is planned.
+Download candles, repair coverage gaps and explore the saved history with SQL or JupyterLab.
 
 Binance.US Spot trades around the clock, so every full UTC day in the sample expects 96 candles, including weekends and holidays. Green marks complete data, striped amber marks partial data, and coral marks dates with zero saved candles. [Binance.US trading hours](https://www.binance.us/trading-rules)
 
@@ -35,6 +35,29 @@ The app uses Binance.US public market data without exchange credentials. Confirm
 
 SQLite lives in `.private/tape-deck/data/binance-us-spot.sqlite3` and survives container recreation. Existing databases from Sprint 1 are preserved in their original files. Set `TAPE_DECK_DATA_DIR` to use another private directory. Set `TAPE_DECK_RATE_LIMIT` to a positive value below 180 to reduce the per-minute request budget. Dates begin on January 1, 2017. Actual history varies by pair.
 
+### Open the saved history in JupyterLab
+
+Create both private directories and start the optional research profile.
+
+```sh
+mkdir -p .private/tape-deck/data .private/tape-deck/notebooks
+chmod 700 .private/tape-deck .private/tape-deck/data .private/tape-deck/notebooks
+export TAPE_DECK_UID="$(id -u)" TAPE_DECK_GID="$(id -g)"
+docker compose --profile research up --build --detach
+docker compose --profile research logs --follow jupyter
+```
+
+When the generated token appears, press Ctrl+C to stop following the logs. The containers keep running. Open <http://127.0.0.1:8888> and enter the token. Keep the token private. Save a range in tape-deck, then copy the [example notebook](research/getting_started.ipynb) into your notebook directory.
+
+```sh
+docker compose --profile research cp jupyter:/opt/tape-deck/getting_started.ipynb \
+  "${TAPE_DECK_NOTEBOOK_DIR:-.private/tape-deck/notebooks}/getting_started.ipynb"
+```
+
+Open the copy in JupyterLab and edit its pair and dates. The notebook demonstrates `read_bars`, `read_coverage`, `read_daily_coverage` and direct SQLite. The Python readers return ordered DataFrames for inclusive UTC dates. A range beyond the saved history returns the available rows, and a disjoint range returns an empty DataFrame with the same columns. Prices and volumes are exact decimal strings. Coverage shows the saved snapshot.
+
+After saving data, run `docker compose stop tape-deck` to keep working with JupyterLab offline. Compose mounts the data directory read-only and keeps notebook edits in a separate writable directory. Set `TAPE_DECK_NOTEBOOK_DIR` or `TAPE_DECK_JUPYTER_PORT` to change the notebook directory or loopback port. Create custom directories before starting Compose. For Python outside Docker, install `.[research]` and set `TAPE_DECK_DATABASE` to the saved SQLite file.
+
 ### Run the tests
 
 Use Python 3.11 or newer and install the app, test dependencies and Chromium.
@@ -42,12 +65,12 @@ Use Python 3.11 or newer and install the app, test dependencies and Chromium.
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python3 -m pip install -e '.[app,test]'
+python3 -m pip install -e '.[app,research,test]'
 python3 -m playwright install chromium
 python3 -m unittest discover -s tests -v
 ```
 
-With Docker running, set `TAPE_DECK_TEST_DOCKER=1` for the same command to include the container recreation test. CI runs the browser and container tests with synthetic responses.
+With Docker running, set `TAPE_DECK_TEST_DOCKER=1` for the same command to include the app and JupyterLab container checks. CI runs the browser and container tests with synthetic responses.
 
 ### One request from you
 
@@ -80,7 +103,7 @@ flowchart LR
     B --> E[JupyterLab]
 ```
 
-SQL reads the saved prices offline. The planned JupyterLab integration will read the same history from Python.
+SQL and JupyterLab read the same saved prices offline.
 
 <details>
 <summary>Preview the SQL workspace</summary>
