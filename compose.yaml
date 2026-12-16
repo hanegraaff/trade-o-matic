@@ -15,3 +15,25 @@ services:
           create_host_path: false
     environment:
       TAPE_DECK_RATE_LIMIT: "${TAPE_DECK_RATE_LIMIT:-180}"
+
+  jupyter:
+    profiles: [research]
+    build:
+      context: .
+      dockerfile: research/Dockerfile
+    init: true
+    user: "${TAPE_DECK_UID:-1000}:${TAPE_DECK_GID:-1000}"
+    ports:
+      - "127.0.0.1:${TAPE_DECK_JUPYTER_PORT:-8888}:8888"
+    volumes:
+      - type: bind
+        source: "${TAPE_DECK_DATA_DIR:-./.private/tape-deck/data}"
+        target: /data
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${TAPE_DECK_NOTEBOOK_DIR:-./.private/tape-deck/notebooks}"
+        target: /notebooks
+        bind:
+          create_host_path: false

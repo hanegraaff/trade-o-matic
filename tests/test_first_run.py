@@ -142,7 +142,7 @@ class FirstRunTests(BrowserHarness):
             "command": ["python", "/test-fixture/fake_binance_us.py", "/data", "8080"],
             "volumes": [f"{FIXTURE}:/test-fixture/fake_binance_us.py:ro"],
         }}}))
-        project = "tape-deck-test-" + self.directory.name.lower()
+        project = "tape-deck-test-" + self.directory.name.lower().replace("_", "-")
         compose = ["docker", "compose", "-p", project, "-f", "compose.yaml"]
         fixture = [*compose, "-f", str(fixture_compose)]
         environment = {

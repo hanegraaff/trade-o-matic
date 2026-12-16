@@ -12,6 +12,7 @@ dependencies = [
 
 [project.optional-dependencies]
 app = ["nicegui==4.2.0"]
+research = ["pandas==3.1.2"]
 test = ["playwright==1.66.0"]
 
 [tool.setuptools.packages.find]

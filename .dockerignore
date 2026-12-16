@@ -15,3 +15,6 @@
 !apps/tape-deck/catalog.py
 !apps/tape-deck/calendar_view.py
 !apps/tape-deck/sql_workspace.py
+!src/trade_o_matic/market_data/readers.py
+!research/Dockerfile
+!research/getting_started.ipynb
