@@ -14,7 +14,7 @@
 | [4](#sprint-4) | Fill the gaps in the displayed year | 3 | Merged · [PR #8 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/8) |
 | [5](#sprint-5) | Inspect the database with SQL | 4 | Merged · [PR #9 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/9) |
 | [6](#sprint-6) | Open the same prices in Jupyter | 5 | Merged · [PR #10](https://github.com/hanegraaff/trade-o-matic/pull/10) |
-| [7](#sprint-7) | Download Alpaca equity prices and use them in Jupyter | 6 | Implemented · independent spec and code review passed · `codex/alpaca-equity-history` |
+| [7](#sprint-7) | Download Alpaca equity prices and use them in Jupyter | 6 | In review · [PR #11 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/11) |
 
 Each sprint ships a usable change. Record its branch, blockers, review evidence and merged PR in the table as work progresses. Use a fixed clock, synthetic data and a recording provider stand-in. Count HTTP attempts separately from request windows, since one window can require multiple pages.
 

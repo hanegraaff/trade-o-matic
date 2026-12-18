@@ -22,7 +22,7 @@ Use the existing tape-deck branch workflow and the ordinary test command. Baseli
 - [x] Wire the app, data token mount, session calendar, notebook sample and README to the equity database. Update Compose fixture checks to cover namespace and credential isolation.
 - [x] Run `python3 -m unittest discover -s tests -v` with the project dependencies. Enable the Docker checks when the daemon is available. Verify changed Python docstrings and `git diff --check`.
 - [x] Request independent spec and code review against the baseline and candidate.
-- [ ] Publish the review PR with the acceptance evidence.
+- [x] Publish [PR #11](https://github.com/hanegraaff/trade-o-matic/pull/11) with the acceptance evidence.
 
 ## Acceptance evidence
 
@@ -31,3 +31,10 @@ Use the existing tape-deck branch workflow and the ordinary test command. Baseli
 - Independent review used four separate synthetic tests for the literal Thanksgiving session counts, daylight saving and extended-hour filtering, interrupted pagination and recovery, SQL/reader parity and invalid numeric response handling. Additional pacing checks covered reset-time and Retry-After handling. The first review found an unrepresentable decimal exception. The developer corrected it, added a discoverable regression test, and the reviewer reran the original independent tests on the revised candidate. All four passed.
 - Independent verdicts for the revised implementation are **spec PASS** and **code quality PASS**, with no blocking findings.
 - Python docstrings were checked with AST inspection and `git diff --check` passed. Public previews show only independently generated synthetic prices. Real Alpaca provider verification remains pending authorized access and private retention.
+
+### Final implementation and publication
+
+- Follow-up fixes captured native date values during submission, added API key configuration through the ignored `.env` file, and explicitly initialized both dates in Eastern Time for WebKit. Each change received a passing independent spec and code-quality review.
+- Final local implementation revision `cf169f3616fc9a0e115f98c6022a5fa5b6732cff`. The fresh project test command with Python 3.13, `TAPE_DECK_TEST_DOCKER=1` and real API key variables unset passed all **54 tests** in 40.326 seconds. Both Docker checks, synthetic notebook execution, credential isolation and the date regression tests passed. Independent WebKit tests confirmed the displayed date values, keyboard submission and historical range editing.
+- The initial published implementation commit `4ec3a9c3af3f898484f5b17d93ed7a7677780251` was created through the GitHub connector using the exact reviewed local tree `f081a1e1d596d88c7352c60a27127fbf490a98bf`. Git's HTTPS credential helper did not return credentials for the local push.
+- [PR #11](https://github.com/hanegraaff/trade-o-matic/pull/11) is open for Mark's review. The live provider response comparison and private-retention release check remain pending.
