@@ -16,21 +16,21 @@ if TYPE_CHECKING:
 
 
 def read_bars(symbol: str, start: str, end: str) -> DataFrame:
-    """Read saved candles in UTC order for inclusive ISO dates.
+    """Read saved bars in UTC order for inclusive New York session dates.
 
-    Prices and volumes remain decimal text. Missing candles are omitted.
+    Prices remain decimal text and volume is an integer share count. Missing bars are omitted.
     """
     return _read("bars", "timestamp_utc", symbol, start, end)
 
 
 def read_coverage(symbol: str, start: str, end: str) -> DataFrame:
-    """Read saved slot statuses and check times in UTC order for inclusive ISO dates."""
+    """Read saved slot statuses and check times in UTC order for inclusive New York session dates."""
     return _read("coverage", "timestamp_utc", symbol, start, end)
 
 
 def read_daily_coverage(symbol: str, start: str, end: str) -> DataFrame:
-    """Read the persisted daily snapshot with its evaluation time for inclusive ISO dates."""
-    return _read("daily_coverage", "date_utc", symbol, start, end)
+    """Read the persisted daily snapshot with its evaluation time for inclusive New York session dates."""
+    return _read("daily_coverage", "session_date", symbol, start, end)
 
 
 def _read(relation: str, order: str, symbol: str, start: str, end: str) -> DataFrame:
@@ -43,11 +43,11 @@ def _read(relation: str, order: str, symbol: str, start: str, end: str) -> DataF
 
     first, last = date.fromisoformat(start), date.fromisoformat(end)
     if (first.isoformat(), last.isoformat()) != (start, end) or first > last:
-        raise ValueError("Use ascending UTC dates in YYYY-MM-DD format.")
+        raise ValueError("Use ascending session dates in YYYY-MM-DD format.")
 
     path = Path(os.environ.get("TAPE_DECK_DATABASE", f"/data/{DATABASE_NAME}"))
     uri = path.resolve().as_uri() + "?mode=ro"
-    sql = f"SELECT * FROM {relation} WHERE symbol = ? AND date_utc BETWEEN ? AND ? ORDER BY {order}"
+    sql = f"SELECT * FROM {relation} WHERE symbol = ? AND session_date BETWEEN ? AND ? ORDER BY {order}"
     with closing(sqlite3.connect(uri, uri=True)) as db:
         with closing(db.execute(sql, (symbol.strip().upper(), start, end))) as cursor:
             columns = [field[0] for field in cursor.description]

@@ -24,18 +24,24 @@ class ResearchContainerTests(BrowserHarness):
         notebooks.mkdir(mode=0o700)
         override = self.directory / "fixture.json"
         override.write_text(json.dumps({"services": {"tape-deck": {
-            "command": ["python", "/test-fixture/fake_binance_us.py", "/data", "8080"],
-            "volumes": [f"{FIXTURE}:/test-fixture/fake_binance_us.py:ro"],
+            "command": ["python", "/test-fixture/fake_alpaca.py", "/data", "8080"],
+            "volumes": [f"{FIXTURE}:/test-fixture/fake_alpaca.py:ro"],
         }}}))
         project = "tape-deck-research-test-" + self.directory.name.lower().replace("_", "-")
-        compose = ["docker", "compose", "-p", project, "-f", "compose.yaml", "-f", str(override)]
+        env_file = self.directory / ".env"
+        env_file.write_text("APCA_API_KEY_ID=synthetic-id\nAPCA_API_SECRET_KEY=synthetic-secret\n")
+        compose = ["docker", "compose", "--env-file", str(env_file),
+                   "-p", project, "-f", "compose.yaml", "-f", str(override)]
         environment = {
             **os.environ,
             "TAPE_DECK_PORT": str(app_port), "TAPE_DECK_DATA_DIR": str(self.data),
             "TAPE_DECK_UID": str(os.getuid()), "TAPE_DECK_GID": str(os.getgid()),
             "TAPE_DECK_JUPYTER_PORT": str(lab_port), "TAPE_DECK_NOTEBOOK_DIR": str(notebooks),
-            "BINANCE_US_API_KEY": "synthetic-sentinel",
+            "TAPE_DECK_TOKEN_FILE": str(self.token_file),
         }
+
+        environment.pop("APCA_API_KEY_ID", None)
+        environment.pop("APCA_API_SECRET_KEY", None)
 
         def run(*args, profile=True, capture=False):
             """Run a bounded command for the isolated test project."""
@@ -46,18 +52,24 @@ class ResearchContainerTests(BrowserHarness):
         self.assertEqual(run("config", "--services", profile=False, capture=True).split(), ["tape-deck"])
         config = json.loads(run("config", "--format", "json", capture=True))
         self.assertIn("jupyter", config["services"])
+        app_environment = config["services"]["tape-deck"]["environment"]
+        self.assertEqual(app_environment["APCA_API_KEY_ID"], "synthetic-id")
+        self.assertEqual(app_environment["APCA_API_SECRET_KEY"], "synthetic-secret")
+        research_environment = config["services"]["jupyter"].get("environment", {})
+        self.assertNotIn("APCA_API_KEY_ID", research_environment)
+        self.assertNotIn("APCA_API_SECRET_KEY", research_environment)
         self.assertEqual(config["services"]["jupyter"]["ports"][0]["host_ip"], "127.0.0.1")
         self.addCleanup(run, "down", "--remove-orphans")
         run("up", "--build", "--detach")
 
         page = self._open(app_port)
-        self._submit(page, "2026-10-05", "2026-10-07", pair="BTCUSD")
-        expect(page.get_by_role("status", name="Download result")).to_contain_text("288 candles added")
+        self._submit(page, "2026-10-05", "2026-10-07", pair="AAPL")
+        expect(page.get_by_role("status", name="Download result")).to_contain_text("78 bars added")
         self._submit(page, "2026-10-08", "2026-10-08")
-        expect(page.get_by_role("status", name="Download result")).to_contain_text("96 candles added")
+        expect(page.get_by_role("status", name="Download result")).to_contain_text("26 bars added")
         page.close()
         saved = self._prices()
-        self.assertEqual(len(saved), 384)
+        self.assertEqual(len(saved), 104)
         self.assertEqual(len(self._recorded()), 2)
 
         endpoint = f"http://127.0.0.1:{lab_port}/api/contents"
@@ -99,14 +111,16 @@ import sqlite3
 
 from trade_o_matic.market_data import read_bars, read_daily_coverage
 
-assert "BINANCE_US_API_KEY" not in os.environ
-bars = read_bars("BTCUSD", "2026-10-01", "2026-10-09")
-assert len(bars) == 384
+assert not Path("/run/secrets/alpaca_token").exists()
+assert "APCA_API_KEY_ID" not in os.environ
+assert "APCA_API_SECRET_KEY" not in os.environ
+bars = read_bars("AAPL", "2026-10-01", "2026-10-09")
+assert len(bars) == 104
 assert set(bars["open"]) == {"100.0000000000000001"}
-days = read_daily_coverage("BTCUSD", "2026-10-05", "2026-10-08")
-assert days["stored_bars"].tolist() == [96, 96, 96, 96]
+days = read_daily_coverage("AAPL", "2026-10-05", "2026-10-08")
+assert days["stored_bars"].tolist() == [26, 26, 26, 26]
 assert days["evaluated_at_utc"].str.endswith("Z").all()
-with sqlite3.connect("/data/binance-us-spot.sqlite3") as db:
+with sqlite3.connect("/data/equity-history.sqlite3") as db:
     try:
         db.execute("DELETE FROM bars")
     except sqlite3.OperationalError as error:
@@ -114,7 +128,7 @@ with sqlite3.connect("/data/binance-us-spot.sqlite3") as db:
     else:
         raise AssertionError("Database was writable")
 executed = json.loads(Path("/tmp/executed.ipynb").read_text())
-assert executed["cells"][-1]["outputs"][0]["text"] == ["384 saved candles match SQL.\\n"]
+assert executed["cells"][-1]["outputs"][0]["text"] == ["104 saved bars match SQL.\\n"]
 """
         run("exec", "-T", "jupyter", "python", "-c", validation)
         private = (notebooks / "private.ipynb").read_bytes()
@@ -122,7 +136,7 @@ assert executed["cells"][-1]["outputs"][0]["text"] == ["384 saved candles match 
         run("up", "--detach", "--force-recreate")
         page = self._open(app_port)
         self._submit(page, "2026-10-05", "2026-10-08")
-        expect(page.get_by_role("status", name="Download result")).to_contain_text("384 already saved")
+        expect(page.get_by_role("status", name="Download result")).to_contain_text("104 already saved")
         self._assert_login_required(endpoint)
         self.assertEqual([entry["name"] for entry in contents()], ["private.ipynb"])
         self.assertEqual((notebooks / "private.ipynb").read_bytes(), private)

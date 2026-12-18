@@ -2,9 +2,9 @@
 
 ## Next milestone · tape-deck
 
-**Download and inspect local Binance.US Spot history.** Choose a pair and inclusive UTC dates. tape-deck checks local coverage, batches the missing 15-minute candles and resumes interrupted downloads. A repeat of a completed range stays local.
+**Download U.S. equity prices from Alpaca and explore them in Jupyter.** Choose a ticker and inclusive New York session dates. tape-deck uses regular trading hours to find gaps in 15-minute bars. The app, SQL workspace and Jupyter share one private equity database.
 
-[Design and data contracts](docs/superpowers/specs/2026-12-12-tape-deck-design.md) · [Portfolio and current setup](README.md)
+[Alpaca equity design and data contracts](docs/superpowers/specs/2026-12-17-alpaca-equity-history-design.md) · [Portfolio and current setup](README.md)
 
 | Sprint | What you can do at the end | Depends on | Status |
 | --- | --- | --- | --- |
@@ -13,9 +13,12 @@
 | [3](#sprint-3) | See coverage and download chosen dates | 2 | Merged · [PR #7 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/7) |
 | [4](#sprint-4) | Fill the gaps in the displayed year | 3 | Merged · [PR #8 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/8) |
 | [5](#sprint-5) | Inspect the database with SQL | 4 | Merged · [PR #9 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/9) |
-| [6](#sprint-6) | Open the same prices in Jupyter | 5 | Implemented · [`codex/tape-deck-sprint-6`](https://github.com/hanegraaff/trade-o-matic/tree/codex/tape-deck-sprint-6) |
+| [6](#sprint-6) | Open the same prices in Jupyter | 5 | Merged · [PR #10](https://github.com/hanegraaff/trade-o-matic/pull/10) |
+| [7](#sprint-7) | Download Alpaca equity prices and use them in Jupyter | 6 | In review · [PR #11 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/11) |
 
-Each sprint ships a usable change. Record its branch, blockers, review evidence and merged PR in the table as work progresses. Use a fixed clock, synthetic data and a recording Binance.US stand-in. Count HTTP attempts separately from request windows, since one window can require multiple pages.
+Each sprint ships a usable change. Record its branch, blockers, review evidence and merged PR in the table as work progresses. Use a fixed clock, synthetic data and a recording provider stand-in. Count HTTP attempts separately from request windows, since one window can require multiple pages.
+
+The first six sprints describe the capabilities shipped at those revisions. Sprint 7 defines the equity data milestone.
 
 ## Sprint 1
 
@@ -129,7 +132,22 @@ flowchart LR
 | Add Oct 8, read again, then stop the app | The next read shows 384 bars. Prices and time-stamped coverage remain readable offline. Database writes fail and the notebook has no provider secret. |
 | Start from a clean checkout using the README, then recreate both containers | The local UI and authenticated notebook start. Prices and a private test notebook survive. The public README shows the running app using synthetic data. |
 
-**Release check.** With authorization for access and private retention, download one past UTC day from Binance.US Spot, compare the saved candles with the response and repeat for zero additional calls. Keep prices and credentials private. Until this check passes, describe provider verification as pending.
+## Sprint 7
+
+### Download and research Alpaca U.S. equities
+
+Use regular New York trading sessions, including holidays and early closes. Read the same history through the UI, read-only SQL and JupyterLab. Keep the SQLite schema provider-neutral and record Alpaca SIP in the catalog.
+
+| Test | Pass condition |
+| --- | --- |
+| Download Nov 25–30, 2026 | Save 66 bars for the three trading sessions. Thanksgiving and the weekend are closed. The early close is complete at 14 bars. |
+| Repeat and extend a saved range | A completed repeat uses zero HTTP calls. An extension fetches only missing session bars and preserves existing prices. |
+| Open SQL and Jupyter without provider access | Both read the same saved prices, with session dates, UTC timestamps and exact prices. The catalog identifies Alpaca SIP. |
+| Start with older databases in the data directory | Create the canonical equity database and preserve the existing files. |
+
+**Release check.** With authorized access and private retention, compare one saved historical session with the Alpaca SIP response and repeat for zero additional calls. Provider verification is pending.
+
+[Implementation plan and acceptance evidence](docs/superpowers/plans/2026-12-17-alpaca-equity-history.md)
 
 ---
 

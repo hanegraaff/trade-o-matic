@@ -7,32 +7,32 @@ import sqlite3
 from time import monotonic
 
 PUBLIC_SCHEMA = {
-    "bars": ("symbol", "timestamp_utc", "date_utc", "time_utc", "open", "high", "low", "close",
+    "bars": ("symbol", "timestamp_utc", "session_date", "time_utc", "open", "high", "low", "close",
              "volume", "fetched_at_utc"),
-    "coverage": ("symbol", "timestamp_utc", "date_utc", "time_utc", "status", "checked_at_utc"),
-    "daily_coverage": ("symbol", "date_utc", "stored_bars", "expected_bars", "status", "day_bars",
+    "coverage": ("symbol", "timestamp_utc", "session_date", "time_utc", "status", "checked_at_utc"),
+    "daily_coverage": ("symbol", "session_date", "stored_bars", "expected_bars", "status", "day_bars",
                        "evaluated_at_utc"),
     "catalog": ("symbol", "source", "market", "interval_minutes", "requested_start", "requested_end",
                 "first_bar_utc", "last_bar_utc", "stored_bars", "complete_days", "partial_days",
-                "missing_days", "in_progress_days", "last_checked_at_utc", "evaluated_at_utc"),
+                "missing_days", "in_progress_days", "last_checked_at_utc", "evaluated_at_utc", "feed", "adjustment"),
 }
 
 PRESETS = {
     "Latest prices": (
         "SELECT timestamp_utc, open, high, low, close, volume\n"
-        "FROM bars\nWHERE symbol = :pair\nORDER BY timestamp_utc DESC"
+        "FROM bars\nWHERE symbol = :symbol\nORDER BY timestamp_utc DESC"
     ),
     "Gap days": (
-        "SELECT date_utc, status, stored_bars, expected_bars\n"
-        "FROM daily_coverage\nWHERE symbol = :pair AND status IN ('missing', 'partial')\nORDER BY date_utc"
+        "SELECT session_date, status, stored_bars, expected_bars\n"
+        "FROM daily_coverage\nWHERE symbol = :symbol AND status IN ('missing', 'partial')\nORDER BY session_date"
     ),
     "Missing intervals": (
         "SELECT timestamp_utc, status, checked_at_utc\n"
-        "FROM coverage\nWHERE symbol = :pair AND status IN ('unchecked', 'no_bar')\nORDER BY timestamp_utc"
+        "FROM coverage\nWHERE symbol = :symbol AND status IN ('unchecked', 'no_bar')\nORDER BY timestamp_utc"
     ),
     "Bars per day": (
-        "SELECT date_utc, stored_bars, expected_bars, status\n"
-        "FROM daily_coverage\nWHERE symbol = :pair\nORDER BY date_utc DESC"
+        "SELECT session_date, stored_bars, expected_bars, status\n"
+        "FROM daily_coverage\nWHERE symbol = :symbol\nORDER BY session_date DESC"
     ),
 }
 
@@ -50,7 +50,7 @@ _ALLOWED_FUNCTIONS = frozenset("""
 
 # The authorizer sees source names inside the stored view definitions, including CTEs.
 _VIEW_READS = {
-    "expected_slots": {"coverage", "checks"},
+    "expected_slots": {"coverage", "counts", "checks"},
     "requested_ranges": {"catalog", "daily_coverage"},
 }
 _PUBLIC_DDL = "\n".join(

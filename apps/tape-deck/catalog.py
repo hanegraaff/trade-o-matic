@@ -1,4 +1,4 @@
-"""Browse local pair history and open the shared range download form."""
+"""Browse local ticker history and open the shared range download form."""
 
 from collections import Counter
 from collections.abc import Callable, Sequence
@@ -12,6 +12,7 @@ from calendar_view import month_end, shift_month, show_gaps, show_map, show_miss
 from download import RangeDraft, show_download
 from trade_o_matic.market_data.downloads import Downloads, Receipt, Request
 from trade_o_matic.market_data.store import Dataset, Day
+from trade_o_matic.market_data.schedule import EASTERN
 
 STYLES = CALENDAR_STYLES + """
     .catalog { width: min(1500px, 100%); padding: 28px clamp(16px, 4vw, 52px) 40px; margin: 0 auto; }
@@ -40,13 +41,13 @@ STYLES = CALENDAR_STYLES + """
 
 
 async def show_catalog(downloads: Downloads, pair: str = "") -> None:
-    """Load the requested saved pair, the first saved pair, or the download form."""
+    """Load the requested saved ticker, the first saved ticker, or the download form."""
     store = downloads.store
     generation = 0
     database_error = "Could not access the local price database. Check the data directory and reload."
 
     def evaluate() -> list[Dataset]:
-        """Advance persisted coverage and read the saved pair list."""
+        """Advance persisted coverage and read the saved ticker list."""
         store.refresh_coverage(downloads.now())
         return store.catalog()
 
@@ -101,7 +102,7 @@ async def show_catalog(downloads: Downloads, pair: str = "") -> None:
             return
 
         missing = [day for day in days if day.stored_bars < day.expected_bars]
-        gap_days = frozenset(day.date_utc for day in missing)
+        gap_days = frozenset(day.session_date for day in missing)
         selected: frozenset[date] = frozenset()
 
         def select(dates: frozenset[date]) -> None:
@@ -116,7 +117,7 @@ async def show_catalog(downloads: Downloads, pair: str = "") -> None:
             form.select(selected, bool(selected & gap_days))
 
         def toggle(day: date) -> None:
-            """Toggle one UTC day without changing other selections."""
+            """Toggle one trading date without changing other selections."""
             if version == generation and not form.is_busy():
                 select(selected ^ {day})
 
@@ -131,12 +132,12 @@ async def show_catalog(downloads: Downloads, pair: str = "") -> None:
                 with ui.element("div").classes("catalog-picker"):
                     with ui.column().classes("gap-1"):
                         ui.html(dataset.symbol, tag="h2").classes("catalog-pair")
-                        ui.label(f"{dataset.source} Spot · 24/7 · {dataset.interval_minutes} min").classes("catalog-muted")
+                        ui.label(f"{dataset.source} {dataset.feed.upper()} · U.S. equities · {dataset.interval_minutes} min · Regular hours ET").classes("catalog-muted")
                     ui.select(
                         {item.symbol: f"{item.symbol} · {item.complete_days:,} complete days" for item in datasets},
                         value=dataset.symbol, on_change=lambda event: redraw(event.value),
-                    ).props('outlined dense aria-label="Saved pair"')
-                    ui.button("Add pair", icon="add", on_click=lambda: redraw(dataset.symbol, page, adding=True)).props(
+                    ).props('outlined dense aria-label="Saved ticker"')
+                    ui.button("Add ticker", icon="add", on_click=lambda: redraw(dataset.symbol, page, adding=True)).props(
                         "flat no-caps"
                     )
                     ui.link("SQL workspace", f"/sql?pair={dataset.symbol}")
@@ -181,12 +182,14 @@ def _show_coverage(first: date, last: date, days: Sequence[Day], dataset: Datase
     stored = sum(day.stored_bars for day in days)
     expected = sum(day.expected_bars for day in days)
     counts = Counter(day.status for day in days)
-    with ui.element("section").classes("catalog-card").props('aria-label="Candle coverage"'):
-        ui.html("Candle coverage", tag="h2").classes("catalog-heading")
-        ui.label(f"{stored:,} of {expected:,} bars · {expected - stored:,} missing bars · {len(days):,} days")
-        ui.label(f"Evaluated {dataset.evaluated_at_utc:%Y-%m-%d %H:%M} UTC").classes("catalog-muted coverage-as-of")
-        cells = show_map(first, last, {day.date_utc: day for day in days}, toggle)
+    with ui.element("section").classes("catalog-card").props('aria-label="Bar coverage"'):
+        ui.html("Bar coverage", tag="h2").classes("catalog-heading")
+        ui.label(f"{stored:,} of {expected:,} bars · {expected - stored:,} missing bars · {len(days):,} trading days")
+        ui.label(f"Evaluated {dataset.evaluated_at_utc.astimezone(EASTERN):%Y-%m-%d %H:%M} ET").classes("catalog-muted coverage-as-of")
+        cells = show_map(first, last, {day.session_date: day for day in days}, toggle)
         with ui.element("div").classes("coverage-legend"):
             for state in ("complete", "partial", "missing", "in_progress"):
                 state_label(state, f"{DAY_STATES[state]} {counts[state]:,}")
+            state_label("closed", DAY_STATES["closed"])
+            state_label("pending", DAY_STATES["pending"])
     return cells

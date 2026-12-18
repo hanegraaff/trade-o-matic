@@ -6,7 +6,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /opt/tape-deck
 COPY pyproject.toml ./
 COPY src/ ./src/
-RUN python -m pip install --no-cache-dir '.[research]' 'jupyterlab==4.6.7'
+# The slim image has no C compiler; resolve turbohtml to a compatible wheel.
+RUN python -m pip install --no-cache-dir --only-binary=turbohtml '.[research]' 'jupyterlab==4.6.7'
 COPY research/getting_started.ipynb ./
 RUN mkdir /notebooks
 WORKDIR /notebooks
