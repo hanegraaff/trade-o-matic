@@ -62,46 +62,6 @@ Confirm your account permits consolidated SIP historical access and private rete
 
 SQLite lives in `.private/tape-deck/data/equity-history.sqlite3` and survives container recreation. Earlier databases remain in their original files. Set `TAPE_DECK_DATA_DIR` or `TAPE_DECK_TOKEN_FILE` to use other private paths. Set `TAPE_DECK_RATE_LIMIT` below 180 to reduce the per-minute request budget. The local calendar covers 1990–2050, while actual history depends on the ticker and Alpaca's data availability. The catalog records Alpaca SIP, raw adjustment and the interval.
 
-### SQLite database schema
-
-The canonical schema is defined in [schema.sql](src/trade_o_matic/market_data/schema.sql). The downloader initializes schema version 3 in `.private/tape-deck/data/equity-history.sqlite3` relative to the directory from which you run Compose. Both containers see the database at `/data/equity-history.sqlite3`.
-
-#### Stored tables
-
-| Table | Row identity | Columns and purpose |
-| --- | --- | --- |
-| `requested_ranges` | `symbol` | `symbol`, `requested_start`, `requested_end`, `evaluated_at_utc`, `source`, `market`, `feed`, `adjustment`. Tracks the inclusive history bounds, evaluation time and data provenance for each ticker. |
-| `expected_slots` | `symbol`, `timestamp_utc` | `symbol`, `timestamp_utc`, `session_date`, `time_utc`, `day_bars`, `checked_at_utc`. Tracks each eligible 15-minute trading interval and when it was checked. |
-| `bars` | `symbol`, `timestamp_utc` | `symbol`, `timestamp_utc`, `session_date`, `time_utc`, `open`, `high`, `low`, `close`, `volume`, `fetched_at_utc`. Contains the downloaded OHLCV prices. Each bar references its expected slot. |
-
-#### Coverage and research views
-
-| View | One row per | Columns and purpose |
-| --- | --- | --- |
-| `coverage` | Ticker and due interval | `symbol`, `timestamp_utc`, `session_date`, `time_utc`, `status`, `checked_at_utc`. Interval status is `stored`, `no_bar` (checked but absent), or `unchecked`. |
-| `daily_coverage` | Ticker and eligible trading session | `symbol`, `session_date`, `stored_bars`, `expected_bars`, `status`, `day_bars`, `evaluated_at_utc`. Counts saved and due bars. `day_bars` is the full scheduled session count. Status is `complete`, `partial`, `missing`, or `in_progress` when all currently due bars are saved and more can become due. |
-| `catalog` | Ticker with saved prices | `symbol`, `source`, `market`, `interval_minutes`, `requested_start`, `requested_end`, `first_bar_utc`, `last_bar_utc`, `stored_bars`, `complete_days`, `partial_days`, `missing_days`, `in_progress_days`, `last_checked_at_utc`, `evaluated_at_utc`, `feed`, `adjustment`. Summarizes history, coverage and provenance. |
-
-The SQL workspace exposes `bars`, `coverage`, `daily_coverage` and `catalog` for read-only queries. `requested_ranges` and `expected_slots` support internal download and coverage bookkeeping.
-
-Prices are SQLite `TEXT` to preserve exact decimal values, and `volume` and bar counts are `INTEGER`. The UTC timestamp identifies the start of each 15-minute bar, in ISO 8601 text ending in `Z`. The `session_date` is the New York trading date (`YYYY-MM-DD`). The dataset metadata records `Alpaca` as the source, `us_equity` as the market, `sip` as the feed, `raw` as the price adjustment and 15 as the interval in minutes. `checked_at_utc` is null until an eligible interval is checked.
-
-For example, retrieve the saved bars for a ticker in the SQL workspace.
-
-```sql
-SELECT timestamp_utc, session_date, open, high, low, close, volume
-FROM bars
-WHERE symbol = 'AAPL'
-  AND session_date BETWEEN '2026-10-05' AND '2026-10-09'
-ORDER BY timestamp_utc;
-```
-
-You can inspect the schema of the local SQLite database from the Compose project directory using the SQLite command-line client.
-
-```sh
-sqlite3 -readonly .private/tape-deck/data/equity-history.sqlite3 ".schema"
-```
-
 ### Open the saved history in JupyterLab
 
 Create both private directories and start the optional research profile.
@@ -174,9 +134,44 @@ flowchart LR
 
 SQL and JupyterLab read the same saved prices offline.
 
-<details>
-<summary>Preview the SQL workspace</summary>
+### SQLite database schema
 
 ![A read-only SQL query returns the same five days with gaps](docs/images/tape-deck/equity-sql.png)
 
-</details>
+The canonical schema is defined in [schema.sql](src/trade_o_matic/market_data/schema.sql). The downloader initializes schema version 3 in `.private/tape-deck/data/equity-history.sqlite3` relative to the directory from which you run Compose. Both containers see the database at `/data/equity-history.sqlite3`.
+
+#### Stored tables
+
+| Table | Row identity | Columns and purpose |
+| --- | --- | --- |
+| `requested_ranges` | `symbol` | `symbol`, `requested_start`, `requested_end`, `evaluated_at_utc`, `source`, `market`, `feed`, `adjustment`. Tracks the inclusive history bounds, evaluation time and data provenance for each ticker. |
+| `expected_slots` | `symbol`, `timestamp_utc` | `symbol`, `timestamp_utc`, `session_date`, `time_utc`, `day_bars`, `checked_at_utc`. Tracks each eligible 15-minute trading interval and when it was checked. |
+| `bars` | `symbol`, `timestamp_utc` | `symbol`, `timestamp_utc`, `session_date`, `time_utc`, `open`, `high`, `low`, `close`, `volume`, `fetched_at_utc`. Contains the downloaded OHLCV prices. Each bar references its expected slot. |
+
+#### Coverage and research views
+
+| View | One row per | Columns and purpose |
+| --- | --- | --- |
+| `coverage` | Ticker and due interval | `symbol`, `timestamp_utc`, `session_date`, `time_utc`, `status`, `checked_at_utc`. Interval status is `stored`, `no_bar` (checked but absent), or `unchecked`. |
+| `daily_coverage` | Ticker and eligible trading session | `symbol`, `session_date`, `stored_bars`, `expected_bars`, `status`, `day_bars`, `evaluated_at_utc`. Counts saved and due bars. `day_bars` is the full scheduled session count. Status is `complete`, `partial`, `missing`, or `in_progress` when all currently due bars are saved and more can become due. |
+| `catalog` | Ticker with saved prices | `symbol`, `source`, `market`, `interval_minutes`, `requested_start`, `requested_end`, `first_bar_utc`, `last_bar_utc`, `stored_bars`, `complete_days`, `partial_days`, `missing_days`, `in_progress_days`, `last_checked_at_utc`, `evaluated_at_utc`, `feed`, `adjustment`. Summarizes history, coverage and provenance. |
+
+The SQL workspace exposes `bars`, `coverage`, `daily_coverage` and `catalog` for read-only queries. `requested_ranges` and `expected_slots` support internal download and coverage bookkeeping.
+
+Prices are SQLite `TEXT` to preserve exact decimal values, and `volume` and bar counts are `INTEGER`. The UTC timestamp identifies the start of each 15-minute bar, in ISO 8601 text ending in `Z`. The `session_date` is the New York trading date (`YYYY-MM-DD`). The dataset metadata records `Alpaca` as the source, `us_equity` as the market, `sip` as the feed, `raw` as the price adjustment and 15 as the interval in minutes. `checked_at_utc` is null until an eligible interval is checked.
+
+For example, retrieve the saved bars for a ticker in the SQL workspace.
+
+```sql
+SELECT timestamp_utc, session_date, open, high, low, close, volume
+FROM bars
+WHERE symbol = 'AAPL'
+  AND session_date BETWEEN '2026-10-05' AND '2026-10-09'
+ORDER BY timestamp_utc;
+```
+
+You can inspect the schema of the local SQLite database from the Compose project directory using the SQLite command-line client.
+
+```sh
+sqlite3 -readonly .private/tape-deck/data/equity-history.sqlite3 ".schema"
+```
