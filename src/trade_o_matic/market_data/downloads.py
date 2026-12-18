@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 import re
 from threading import Lock
 
-from .binance_us import BinanceUS, ProviderError
+from .alpaca import Alpaca, ProviderError
 from .planner import plan
 from .schedule import eligible_slots, validate_range
 from .store import Store
@@ -14,7 +14,7 @@ from .store import Store
 
 @dataclass(frozen=True, slots=True)
 class Request:
-    """One pair and inclusive UTC dates, with an optional subset and gap retry."""
+    """One ticker and inclusive New York session dates, with an optional subset and gap retry."""
     symbol: str
     start: date
     end: date
@@ -22,10 +22,10 @@ class Request:
     retry_gaps: bool = False
 
     def __post_init__(self):
-        """Normalize the pair and selected dates, rejecting invalid request inputs."""
+        """Normalize the ticker and selected dates, rejecting invalid request inputs."""
         symbol = self.symbol.strip()
-        if not re.fullmatch(r"[A-Za-z0-9]{1,32}", symbol):
-            raise ValueError("Enter one Binance.US Spot pair, such as BTCUSD.")
+        if not re.fullmatch(r"[A-Z0-9]+(?:[.-][A-Z0-9]+)*", symbol, re.IGNORECASE | re.ASCII) or len(symbol) > 16:
+            raise ValueError("Enter one U.S. stock or ETF ticker, such as AAPL.")
         object.__setattr__(self, "symbol", symbol.upper())
         validate_range(self.start, self.end)
         if self.dates is not None:
@@ -37,7 +37,7 @@ class Request:
 
 @dataclass(frozen=True, slots=True)
 class Receipt:
-    """Report candle counts, HTTP attempts, and any error or unchecked dates."""
+    """Report bar counts, HTTP attempts, and any error or unchecked dates."""
     eligible: int
     windows: int
     attempts: int
@@ -51,8 +51,8 @@ class Receipt:
 
 class Downloads:
     """Use one worker to plan and checkpoint downloads against the latest stored data."""
-    def __init__(self, store: Store, provider: BinanceUS, *, now=lambda: datetime.now(timezone.utc)):
-        """Set up the queue with a store, an exchange client, and an evaluation clock."""
+    def __init__(self, store: Store, provider: Alpaca, *, now=lambda: datetime.now(timezone.utc)):
+        """Set up the queue with a store, an data client, and an evaluation clock."""
         self.store = store
         self.provider = provider
         self.now = now
@@ -63,7 +63,7 @@ class Downloads:
     def submit(self, request: Request) -> Future[Receipt]:
         """Queue the request at the current time or share an identical active future.
 
-        The worker uses the captured time to decide which candles have closed and
+        The worker uses the captured time to decide which bars have closed and
         checks stored coverage when it starts."""
         with self._lock:
             active = self._active.get(request)
@@ -85,7 +85,7 @@ class Downloads:
         self._queue.shutdown(wait=True, cancel_futures=True)
 
     def _download(self, request: Request, now: datetime) -> Receipt:
-        """Fetch missing candles and save each page before requesting the next one.
+        """Fetch missing bars and save each page before requesting the next one.
 
         Mark empty slots only after the full window succeeds. On a provider error,
         return a receipt that preserves the progress already committed."""
@@ -93,7 +93,7 @@ class Downloads:
         slots = eligible_slots(start, end, now)
         selected = {
             slot.timestamp_utc: slot for slot in slots
-            if request.dates is None or slot.date_utc in request.dates
+            if request.dates is None or slot.session_date in request.dates
         }
         self.store.register(symbol, start, end, slots, now)
         coverage = [
@@ -119,7 +119,7 @@ class Downloads:
             error = str(failure)
 
         unchecked_days = tuple(sorted({
-            row.slot.date_utc for row in self.store.coverage(symbol, start, end)
+            row.slot.session_date for row in self.store.coverage(symbol, start, end)
             if row.slot.timestamp_utc in selected and row.status == "unchecked"
         })) if error else ()
         return Receipt(len(selected), windows, self.provider.attempts - attempts_before, returned, downloaded,

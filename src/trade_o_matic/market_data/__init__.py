@@ -1,4 +1,4 @@
-"""UTC candle planning, local prices, and historical data ingestion."""
+"""Equity session planning, local prices, and historical data ingestion."""
 
 from .readers import read_bars, read_coverage, read_daily_coverage
 

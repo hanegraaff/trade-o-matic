@@ -12,20 +12,15 @@ import unittest
 
 import httpx
 
-from fake_binance_us import Clock, RecordingBinanceUS, bar, matching_rows
-from trade_o_matic.market_data.binance_us import BinanceUS, RateBudget
+from fake_alpaca import Clock, RecordingAlpaca, bar, matching_rows, response
+from trade_o_matic.market_data.alpaca import Alpaca, RateBudget
 from trade_o_matic.market_data.downloads import Downloads, Request
 from trade_o_matic.market_data.store import Store
 
 
-def request(start=5, end=7, symbol="btcusd", **kwargs):
+def request(start=5, end=7, symbol="aapl", **kwargs):
     """Build an October 2026 download request with optional pair and selection settings."""
     return Request(symbol, date(2026, 10, start), date(2026, 10, end), **kwargs)
-
-
-def millis(day, hour=0, minute=0):
-    """Convert an October 2026 UTC day and time to epoch milliseconds."""
-    return int(datetime(2026, 10, day, hour, minute, tzinfo=timezone.utc).timestamp() * 1_000)
 
 
 class DownloadTests(unittest.TestCase):
@@ -33,11 +28,11 @@ class DownloadTests(unittest.TestCase):
     def setUp(self):
         """Create a fresh store, fake clock, exchange client, and download worker."""
         folder = self.enterContext(TemporaryDirectory())
-        self.path = Path(folder) / "binance-us-spot.sqlite3"
+        self.path = Path(folder) / "equity-history.sqlite3"
         self.clock = Clock()
-        self.fake = RecordingBinanceUS(self.clock)
+        self.fake = RecordingAlpaca(self.clock)
         self.store = Store(self.path)
-        self.provider = BinanceUS(
+        self.provider = Alpaca("synthetic-data-token",
             transport=httpx.MockTransport(self.fake), now=self.clock.now,
             monotonic=self.clock.monotonic, sleep=self.clock.sleep,
         )
@@ -72,7 +67,7 @@ class DownloadTests(unittest.TestCase):
             return self.fake.complete(call)
 
         self.fake.respond = respond
-        first = self.downloads.submit(request(symbol=" btcusd "))
+        first = self.downloads.submit(request(symbol=" aapl "))
         try:
             self.assertTrue(entered.wait(5))
             self.assertIs(self.downloads.submit(request()), first)
@@ -80,191 +75,214 @@ class DownloadTests(unittest.TestCase):
         finally:
             release.set()
 
-        self.assertEqual(first.result(timeout=5).added, 288)
+        self.assertEqual(first.result(timeout=5).added, 78)
         receipt = overlapping.result(timeout=5)
         self.assertEqual((receipt.windows, receipt.attempts, receipt.added, receipt.already_stored),
-                         (1, 1, 192, 192))
+                         (1, 1, 52, 52))
         self.assertEqual(len(self.fake.requests), 2)
         call = self.fake.requests[-1]
         self.assertEqual((call.method, call.url.scheme, call.url.host, call.url.path),
-                         ("GET", "https", "api.binance.us", "/api/v3/klines"))
+                         ("GET", "https", "data.alpaca.markets", "/v2/stocks/bars"))
         self.assertEqual(dict(call.url.params), {
-            "symbol": "BTCUSD", "interval": "15m", "limit": "1000",
-            "startTime": str(millis(8)), "endTime": str(millis(10) - 1),
+            "symbols": "AAPL", "timeframe": "15Min", "feed": "sip", "adjustment": "raw",
+            "asof": "-", "sort": "asc", "limit": "10000",
+            "start": "2026-10-08T13:30:00.000000Z", "end": "2026-10-09T19:45:00.000000Z",
         })
-        self.assertTrue({"authorization", "x-mbx-apikey"}.isdisjoint(call.headers))
+        self.assertEqual(call.headers["authorization"], "Bearer synthetic-data-token")
         self.assertEqual(self.download(request(5, 9)).attempts, 0)
-        self.assertEqual(len(self.prices()), 480)
+        self.assertEqual(len(self.prices()), 130)
+
+    def test_api_key_authentication(self):
+        """Use the complete API key pair on historical GET requests, ahead of any old token."""
+        for token, symbol in (("", "AAPL"), ("old-token", "MSFT")):
+            with self.subTest(token_configured=bool(token)):
+                with closing(Alpaca(token, api_key_id="synthetic-id", api_secret_key="synthetic-secret",
+                                    transport=httpx.MockTransport(self.fake), now=self.clock.now)) as provider:
+                    with closing(Downloads(self.store, provider, now=self.clock.now)) as worker:
+                        receipt = worker.submit(request(5, 5, symbol)).result(timeout=5)
+                    self.assertEqual((receipt.added, receipt.attempts), (26, 1))
+                call = self.fake.requests[-1]
+                self.assertEqual((call.method, call.url.host, call.url.path),
+                                 ("GET", "data.alpaca.markets", "/v2/stocks/bars"))
+                self.assertEqual(call.headers["APCA-API-KEY-ID"], "synthetic-id")
+                self.assertEqual(call.headers["APCA-API-SECRET-KEY"], "synthetic-secret")
+                self.assertNotIn("authorization", call.headers)
+
+    def test_incomplete_or_invalid_api_key_pair(self):
+        """Reject partial or malformed keys before attempting a request, even with a token."""
+        for key_id, secret_key in (("synthetic-id", ""), ("", "synthetic-secret"),
+                                   ("synthetic-id", "private\ninvalid"), ("invalid-€", "synthetic-secret")):
+            with self.subTest(configured_pair=bool(key_id and secret_key)):
+                with closing(Alpaca("old-token", api_key_id=key_id, api_secret_key=secret_key,
+                                    transport=httpx.MockTransport(self.fake), now=self.clock.now)) as provider:
+                    with closing(Downloads(self.store, provider, now=self.clock.now)) as worker:
+                        receipt = worker.submit(request(5, 5)).result(timeout=5)
+                self.assertEqual((receipt.attempts, receipt.added, receipt.unresolved), (0, 0, 26))
+                self.assertIn("APCA_API_KEY_ID", receipt.error)
+                self.assertNotIn("private", receipt.error)
+        self.assertEqual(self.fake.requests, [])
+
+    def test_api_key_denial_sanitizes_response(self):
+        """Report a rejected API key without exposing the provider response."""
+        self.fake.respond = lambda call: httpx.Response(401, text="synthetic-secret private diagnostic")
+        with closing(Alpaca("", api_key_id="synthetic-id", api_secret_key="synthetic-secret",
+                            transport=httpx.MockTransport(self.fake), now=self.clock.now)) as provider:
+            with closing(Downloads(self.store, provider, now=self.clock.now)) as worker:
+                receipt = worker.submit(request(5, 5)).result(timeout=5)
+        self.assertEqual(receipt.attempts, 1)
+        self.assertIn("rejected", receipt.error)
+        self.assertNotIn("synthetic-secret", receipt.error)
+        self.assertNotIn("private diagnostic", receipt.error)
 
     def test_weekend_future_and_distinct_selected_dates(self):
-        """Verify weekend coverage, selected-day windows, and a future range with zero calls."""
+        """Closed and future dates make no requests; unselected sessions split windows."""
         weekend = self.download(request(10, 11))
-        self.assertEqual((weekend.eligible, weekend.windows, weekend.attempts, weekend.added), (192, 1, 1, 192))
+        self.assertEqual((weekend.eligible, weekend.attempts, weekend.added), (0, 0, 0))
         selection = self.download(request(5, 7, dates=frozenset({date(2026, 10, 5), date(2026, 10, 7)})))
-        self.assertEqual((selection.windows, selection.added), (2, 192))
-        future = Request("BTCUSD", date(2026, 12, 14), date(2026, 12, 14))
-        receipt = self.download(future)
-        self.assertEqual((receipt.eligible, receipt.attempts), (0, 0))
-        self.assertEqual(len(self.fake.requests), 3)
+        self.assertEqual((selection.windows, selection.added), (2, 52))
+        self.assertEqual(self.download(Request("AAPL", date(2026, 12, 14), date(2026, 12, 14))).attempts, 0)
+        self.assertEqual(len(self.fake.requests), 2)
 
-    def test_resume_after_first_thousand(self):
-        """Verify a failed second page leaves the first 1,000 candles saved for resume."""
+    def test_resume_after_first_page(self):
+        """A failed continuation preserves the first page and resumes just uncovered slots."""
         def respond(call):
-            """Return the first page and simulate a timeout for later attempts."""
-            if int(call.url.params["startTime"]) == millis(5):
-                return self.fake.complete(call)
+            """Return a short page followed by simulated timeout responses."""
+            if "page_token" not in call.url.params:
+                return response(call, matching_rows(call.url.params)[:26], "next")
             raise httpx.ReadTimeout("private diagnostic")
 
         self.fake.respond = respond
-        receipt = self.download(request(5, 15))
-        self.assertEqual((receipt.windows, receipt.attempts, receipt.added, receipt.unresolved), (1, 5, 1000, 56))
+        receipt = self.download()
+        self.assertEqual((receipt.windows, receipt.attempts, receipt.added, receipt.unresolved), (1, 5, 26, 52))
         self.assertNotIn("private diagnostic", receipt.error)
         self.assertEqual(self.fake.times, [0, 0, 1, 3, 7])
-        self.assertEqual(self.fake.requests[0].url.params["endTime"], str(millis(15, 10) - 1))
-        self.assertEqual([row.status for row in self.coverage(5, 15)], ["stored"] * 1000 + ["unchecked"] * 56)
-
+        self.assertEqual([row.status for row in self.coverage(5, 7)], ["stored"] * 26 + ["unchecked"] * 52)
         saved = self.prices()
         self.fake.respond = self.fake.complete
-        receipt = self.download(request(5, 15))
-        self.assertEqual((receipt.attempts, receipt.added, receipt.unresolved), (1, 56, 0))
-        self.assertEqual(self.fake.requests[-1].url.params["startTime"], str(millis(15, 10)))
-        self.assertEqual(self.fake.requests[-1].url.params["endTime"], str(millis(16) - 1))
-        self.assertEqual(self.prices()[:1000], saved)
+        receipt = self.download()
+        self.assertEqual((receipt.attempts, receipt.added, receipt.unresolved), (1, 52, 0))
+        self.assertEqual(self.fake.requests[-1].url.params["start"], "2026-10-06T13:30:00.000000Z")
+        self.assertEqual(self.prices()[:26], saved)
 
-    def test_short_and_empty_pages_advance_without_finishing_checks_early(self):
-        """Verify short and empty pages advance without checking gaps before the window succeeds."""
-        for first_page_count in (0, 1):
-            with self.subTest(first_page_count=first_page_count):
+    def test_empty_and_short_pages_follow_tokens(self):
+        """Do not mark absent slots checked until every continuation succeeds."""
+        for count in (0, 1):
+            with self.subTest(count=count):
                 def respond(call):
-                    """Return a short first page and verify slot states before returning the second."""
-                    if int(call.url.params["startTime"]) == millis(5):
-                        return httpx.Response(200, json=matching_rows(call.url.params)[:first_page_count])
-                    symbol = call.url.params["symbol"]
-                    rows = self.store.coverage(symbol, date(2026, 10, 5), date(2026, 10, 15))
-                    self.assertEqual([row.status for row in rows],
-                                     ["stored"] * first_page_count + ["unchecked"] * (1056 - first_page_count))
-                    self.assertEqual(call.url.params["startTime"], str(millis(15, 10)))
-                    return self.fake.complete(call)
+                    """Return a short page and check database state during continuation."""
+                    rows = matching_rows(call.url.params)
+                    if "page_token" not in call.url.params:
+                        return response(call, rows[:count], "next")
+                    coverage = self.store.coverage(call.url.params["symbols"], date(2026, 10, 5), date(2026, 10, 5))
+                    self.assertEqual([row.status for row in coverage], ["stored"] * count + ["unchecked"] * (26-count))
+                    return response(call, rows[count:])
 
                 self.fake.respond = respond
-                symbol = f"PAIR{first_page_count}USD"
-                receipt = self.download(request(5, 15, symbol))
-                self.assertEqual((receipt.attempts, receipt.added), (2, 56 + first_page_count))
-                self.assertEqual(self.download(request(5, 15, symbol)).attempts, 0)
+                receipt = self.download(request(5, 5, f"TEST{count}"))
+                self.assertEqual((receipt.attempts, receipt.added), (2, 26))
 
-    def test_repeated_page_leaves_second_page_unchecked(self):
-        """Verify an out-of-window replay fails and leaves unresolved slots unchecked."""
-        self.fake.respond = lambda call: httpx.Response(200, json=[bar(millis(5))])
-        receipt = self.download(request(5, 15))
-        self.assertEqual((receipt.attempts, receipt.added, receipt.unresolved), (2, 1, 1055))
+    def test_repeated_page_leaves_remaining_unchecked(self):
+        """Reject a replayed continuation and preserve only the committed first page."""
+        self.fake.respond = lambda call: response(call, matching_rows(call.url.params)[:1], "next")
+        receipt = self.download()
+        self.assertEqual((receipt.attempts, receipt.added, receipt.unresolved), (2, 1, 77))
         self.assertIn("page", receipt.error)
-        self.assertEqual([row.status for row in self.coverage(5, 15)], ["stored"] + ["unchecked"] * 1055)
+        self.assertEqual([row.status for row in self.coverage(5, 7)], ["stored"] + ["unchecked"] * 77)
 
-    def test_duplicates_out_of_range_rows_and_exact_decimals(self):
-        """Verify duplicate and out-of-range rows leave exact stored prices and pair coverage intact."""
-        first = bar(millis(5))
-        duplicate = first.copy()
-        duplicate[4] = "100.50"
-        self.fake.respond = lambda call: httpx.Response(200, json=[first, duplicate, bar(millis(6))])
-        receipt = self.download(request(5, 5))
-        self.assertEqual((receipt.returned_rows, receipt.added, receipt.unresolved), (3, 1, 95))
+    def test_extended_hours_and_exact_decimals(self):
+        """Ignore non-session bars inside a window and preserve exact prices."""
+        extended = bar(datetime(2026, 10, 6, 12, tzinfo=timezone.utc))
+        self.fake.respond = lambda call: response(call, matching_rows(call.url.params)[:26] + [extended] +
+                                                  matching_rows(call.url.params)[26:])
+        receipt = self.download()
+        self.assertEqual((receipt.returned_rows, receipt.added, receipt.unresolved), (79, 78, 0))
         saved = self.prices()
-        self.assertEqual(saved[0][4:9], ("100.0000000000000001", "102.00", "99.00", "101.00", "0.00000001"))
-        self.assertEqual(self.download(request(5, 5)).attempts, 0)
+        self.assertEqual(saved[0][4:9], ("100.0000000000000001", "102", "99", "101", 1234))
+        self.assertEqual(self.download().attempts, 0)
         self.assertEqual(self.prices(), saved)
-        self.assertEqual(self.download(request(5, 5, "BTCUSDT")).added, 1)
-        self.assertEqual([row[0] for row in self.prices()], ["BTCUSD", "BTCUSDT"])
+        self.fake.respond = self.fake.complete
+        self.assertEqual(self.download(request(5, 5, "BRK.B")).added, 26)
 
     def test_completed_empty_check_only_retries_explicitly(self):
         """Verify completed empty slots require an explicit retry to fetch again."""
-        self.fake.respond = lambda call: httpx.Response(200, json=[])
-        self.assertEqual(self.download(request(5, 5)).unresolved, 96)
+        self.fake.respond = lambda call: response(call, [])
+        self.assertEqual(self.download(request(5, 5)).unresolved, 26)
         self.assertEqual({row.status for row in self.coverage()}, {"no_bar"})
         self.assertEqual(self.download(request(5, 5)).attempts, 0)
         self.fake.respond = self.fake.complete
-        self.assertEqual(self.download(request(5, 5, retry_gaps=True)).added, 96)
+        self.assertEqual(self.download(request(5, 5, retry_gaps=True)).added, 26)
         self.assertEqual(len(self.fake.requests), 2)
 
     def test_malformed_rows_reject_the_whole_page(self):
-        """Verify one malformed candle prevents any row on its page from being saved."""
-        valid = bar(millis(5))
-        second = bar(millis(5, 0, 15))
-        for index, value in (
-            (0, millis(5, 0, 15) + 1), (0, str(millis(5, 0, 15))), (6, second[6] + 1),
-            (2, "NaN"), (3, "102.50"), (5, "-0.1"), (5, 0.5),
-        ):
-            with self.subTest(index=index, value=value):
-                invalid = second.copy()
-                invalid[index] = value
-                self.fake.respond = lambda call: httpx.Response(200, json=[valid, invalid])
+        """An invalid time, price or volume prevents partial page insertion."""
+        for key, value in (("t", "2026-10-05T13:45:01Z"), ("h", "NaN"), ("l", 103), ("v", -1), ("v", 0.5)):
+            with self.subTest(key=key, value=value):
+                def respond(call):
+                    """Corrupt the second bar in an otherwise valid result."""
+                    first, second = matching_rows(call.url.params)[:2]
+                    second[key] = value
+                    return response(call, [first, second])
+                self.fake.respond = respond
                 receipt = self.download(request(5, 5))
                 self.assertIsNotNone(receipt.error)
-                self.assertEqual((receipt.added, receipt.unresolved), (0, 96))
+                self.assertEqual((receipt.added, receipt.unresolved), (0, 26))
                 self.assertEqual(self.prices(), [])
-                self.assertEqual({row.status for row in self.coverage()}, {"unchecked"})
-        self.fake.respond = lambda call: httpx.Response(200, json=[valid[:-1]])
-        self.assertIsNotNone(self.download(request(5, 5)).error)
 
-    def test_throttle_denial_unknown_pair_and_local_validation(self):
-        """Verify throttling and safe errors for denied access, unknown pairs, and invalid input."""
-        self.fake.respond = lambda call: (
-            httpx.Response(429, headers={"Retry-After": "9"})
-            if len(self.fake.requests) == 1
-            else httpx.Response(403, json={"msg": "private diagnostic"})
-        )
+    def test_unrepresentable_decimal_is_a_provider_error(self):
+        """A numeric JSON token beyond Decimal's exponent range leaves coverage retryable."""
+        self.fake.respond = lambda call: httpx.Response(
+            200, content='{"bars":{"AAPL":[{"t":"2026-10-05T13:30:00Z",'
+                         '"o":1e999999999999999999999,"h":102,"l":99,"c":101,"v":1234}]},'
+                         '"next_page_token":null}')
+        receipt = self.download(request(5, 5))
+        self.assertIn("invalid bars page", receipt.error)
+        self.assertEqual((receipt.added, receipt.unresolved), (0, 26))
+        self.assertEqual({row.status for row in self.coverage()}, {"unchecked"})
+
+    def test_throttle_denial_and_missing_credential(self):
+        """Respect a throttle, redact provider payloads and handle absent authentication locally."""
+        self.fake.respond = lambda call: (httpx.Response(429, headers={"Retry-After": "9"})
+                                         if len(self.fake.requests) == 1 else httpx.Response(403, text="private diagnostic"))
         receipt = self.download(request(5, 5))
         self.assertEqual(self.fake.times, [0, 9])
-        self.assertEqual((receipt.attempts, receipt.unresolved), (2, 96))
         self.assertIn("denied", receipt.error.lower())
         self.assertNotIn("private diagnostic", receipt.error)
-        self.fake.respond = lambda call: httpx.Response(400, json={"code": -1121, "msg": "private diagnostic"})
+        self.provider.token = ""
         receipt = self.download(request(5, 5))
-        self.assertEqual(receipt.attempts, 1)
-        self.assertIn("pair", receipt.error.lower())
+        self.assertEqual(receipt.attempts, 0)
+        self.assertIn("credential", receipt.error)
         with self.assertRaises(ValueError):
             request(symbol="BTC/USD")
 
-    def test_ban_blocks_following_jobs_until_retry_after(self):
-        """Verify a temporary exchange ban blocks later jobs until the specified delay."""
-        self.fake.respond = lambda call: httpx.Response(418, headers={"Retry-After": "120"})
-        self.assertEqual(self.download(request(5, 5)).attempts, 1)
-        self.fake.respond = self.fake.complete
-        blocked = self.download(request(5, 5))
-        self.assertEqual(blocked.attempts, 0)
-        self.assertIsNotNone(blocked.error)
-        self.clock.sleep(120)
-        self.assertEqual(self.download(request(5, 5)).added, 96)
-        self.assertEqual(self.fake.times, [0, 120])
-
-    def test_exchange_weight_and_bounded_server_retries(self):
-        """Verify the reported weight limit and bounded retries for server errors."""
+    def test_server_rate_limit_and_bounded_retries(self):
+        """Respect a reported exhausted budget before attempting the next page."""
         def respond(call):
-            """Return a full-weight response before simulating an exchange outage."""
-            if len(self.fake.requests) == 1:
-                return httpx.Response(200, json=matching_rows(call.url.params),
-                                      headers={"X-MBX-USED-WEIGHT-1M": "6000"})
+            """Return a first page with remaining zero and then a server failure."""
+            if "page_token" not in call.url.params:
+                return response(call, matching_rows(call.url.params)[:1], "next",
+                                headers={"X-RateLimit-Remaining": "0"})
             return httpx.Response(503, text="private diagnostic")
-
         self.fake.respond = respond
-        receipt = self.download(request(5, 15))
+        receipt = self.download()
         self.assertEqual(self.fake.times, [0, 60, 61, 63, 67])
-        self.assertEqual((receipt.attempts, receipt.added), (5, 1000))
+        self.assertEqual((receipt.attempts, receipt.added), (5, 1))
         self.assertNotIn("private diagnostic", receipt.error)
 
-    def test_last_exchange_weight_is_reserved_if_request_times_out(self):
-        """Verify a timed-out request reserves the last available weight unit."""
+    def test_reported_remaining_is_reserved_on_timeout(self):
+        """A timed-out request must consume the last reported unit until reset."""
         def respond(call):
-            """Report one remaining weight unit, time out, then return the requested page."""
+            """Report one remaining request, then time out before the next page."""
             if len(self.fake.requests) == 1:
-                return httpx.Response(200, json=[], headers={"X-MBX-USED-WEIGHT-1M": "5999"})
+                return response(call, matching_rows(call.url.params)[:1], "next",
+                                headers={"X-RateLimit-Remaining": "1"})
             if len(self.fake.requests) == 2:
                 raise httpx.ReadTimeout("private diagnostic")
-            return self.fake.complete(call)
+            return response(call, matching_rows(call.url.params)[1:])
 
         self.fake.respond = respond
-        receipt = self.download(request(5, 15))
+        receipt = self.download(request(5, 5))
         self.assertEqual(self.fake.times, [0, 0, 60])
-        self.assertEqual((receipt.attempts, receipt.added), (3, 56))
+        self.assertEqual((receipt.attempts, receipt.added), (3, 26))
 
     def test_rate_budget(self):
         """Verify default, reduced, and capped limits across rolling one-minute windows."""
@@ -293,7 +311,7 @@ class DownloadTests(unittest.TestCase):
                     Store(original)
                 self.assertEqual(original.read_bytes(), before)
         self.assertEqual(self.prices(), [])
-        self.assertEqual(Store(self.path).coverage("BTCUSD", date(2026, 10, 5), date(2026, 10, 5)), [])
+        self.assertEqual(Store(self.path).coverage("AAPL", date(2026, 10, 5), date(2026, 10, 5)), [])
 
     def test_opening_an_incompatible_file_does_not_replay_its_journal(self):
         """Verify opening a legacy file preserves both its uncommitted pages and journal."""

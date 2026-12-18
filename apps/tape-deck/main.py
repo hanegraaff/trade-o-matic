@@ -8,7 +8,7 @@ from nicegui import app, ui
 
 from catalog import STYLES as CATALOG_STYLES, show_catalog
 from sql_workspace import STYLES as SQL_STYLES, show_sql_workspace
-from trade_o_matic.market_data.binance_us import BinanceUS
+from trade_o_matic.market_data.alpaca import Alpaca
 from trade_o_matic.market_data.downloads import Downloads
 from trade_o_matic.market_data.store import DATABASE_NAME, Store
 
@@ -82,7 +82,7 @@ def run(downloads: Downloads, *, port: int = 8080) -> None:
         await show_sql_workspace(downloads.store, pair)
 
     def close():
-        """Finish queued work and close the exchange client."""
+        """Finish queued work and close the data client."""
         downloads.close()
         downloads.provider.close()
 
@@ -92,12 +92,21 @@ def run(downloads: Downloads, *, port: int = 8080) -> None:
 
 
 def main() -> None:
-    """Start the local app with its configured database and request limit."""
+    """Start the local app with its configured database, credentials and request limit."""
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
     rate = int(os.environ.get("TAPE_DECK_RATE_LIMIT", "180"))
     store = Store(Path(os.environ.get("TAPE_DECK_DATABASE", f"/data/{DATABASE_NAME}")))
-    run(Downloads(store, BinanceUS(limit=rate)))
+    api_key_id = os.environ.get("APCA_API_KEY_ID", "").strip()
+    api_secret_key = os.environ.get("APCA_API_SECRET_KEY", "").strip()
+    token = ""
+    if not (api_key_id or api_secret_key):
+        token_path = Path(os.environ.get("TAPE_DECK_TOKEN_FILE", "/run/secrets/alpaca_token"))
+        try:
+            token = token_path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            pass
+    run(Downloads(store, Alpaca(token, api_key_id=api_key_id, api_secret_key=api_secret_key, limit=rate)))
 
 
 if __name__ == "__main__":

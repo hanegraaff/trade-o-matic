@@ -1,18 +1,18 @@
-"""Short SQLite transactions for UTC coverage registration and page checkpoints."""
+"""Short SQLite transactions for session coverage registration and page checkpoints."""
 
 from collections.abc import Iterable, Sequence
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from importlib.resources import files
 from pathlib import Path
 import sqlite3
 
-from .schedule import BAR_INTERVAL, DAY_BARS, Slot, eligible_slots
+from .schedule import EASTERN, Slot, eligible_slots, sessions
 
-DATABASE_NAME = "binance-us-spot.sqlite3"
-APPLICATION_ID = 0x54445553  # TDUS
-SCHEMA_VERSION = 2
+DATABASE_NAME = "equity-history.sqlite3"
+APPLICATION_ID = 0x54444551  # TDEQ
+SCHEMA_VERSION = 3
 UNSUPPORTED_DATABASE = "This database uses an unsupported tape-deck schema version."
 
 
@@ -25,7 +25,7 @@ class Bar:
     high: str
     low: str
     close: str
-    volume: str
+    volume: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,9 +39,9 @@ class Coverage:
 
 @dataclass(frozen=True, slots=True)
 class Day:
-    """Coverage for one UTC date at the saved evaluation time."""
+    """Coverage for one trading session at the saved evaluation time."""
 
-    date_utc: date
+    session_date: date
     stored_bars: int
     expected_bars: int
     status: str
@@ -51,7 +51,7 @@ class Day:
 
 @dataclass(frozen=True, slots=True)
 class Dataset:
-    """Tracked bounds, stored history and day counts for a saved pair."""
+    """Tracked bounds, stored history and day counts for a saved ticker."""
 
     symbol: str
     source: str
@@ -68,6 +68,8 @@ class Dataset:
     in_progress_days: int
     last_checked_at_utc: datetime | None
     evaluated_at_utc: datetime
+    feed: str
+    adjustment: str
 
 
 def utc_text(value: datetime) -> str:
@@ -79,7 +81,7 @@ class Store:
     """Persist immutable candles and serve local coverage snapshots."""
 
     def __init__(self, path: Path):
-        """Verify database identity and install any missing v2 views."""
+        """Verify the equity database identity and install its schema if needed."""
         self.path = path
         # SQLite may replay a hot journal on its first read. Check the on-disk
         # identity before giving it access to an existing database.
@@ -124,7 +126,8 @@ class Store:
         with self._connect() as db:
             bounds = db.execute(
                 """
-                INSERT INTO requested_ranges VALUES (?, ?, ?, ?)
+                INSERT INTO requested_ranges (symbol, requested_start, requested_end, evaluated_at_utc, source, market, feed, adjustment)
+                VALUES (?, ?, ?, ?, 'Alpaca', 'us_equity', 'sip', 'raw')
                 ON CONFLICT(symbol) DO UPDATE SET
                     requested_start = min(requested_start, excluded.requested_start),
                     requested_end = max(requested_end, excluded.requested_end),
@@ -138,7 +141,7 @@ class Store:
                 self._extend_due(db, symbol, *bounds)
 
     def refresh_coverage(self, now: datetime) -> None:
-        """Advance all saved pairs to this evaluation time without contacting the provider."""
+        """Advance all saved tickers to this evaluation time without contacting the provider."""
         with self._connect() as db:
             pairs = db.execute(
                 """
@@ -154,41 +157,36 @@ class Store:
 
     @staticmethod
     def _extend_due(db, symbol: str, start: str, end: str, evaluated: str) -> None:
-        """Insert previously unregistered slots in the elapsed part of a pair's bounds."""
+        """Insert previously unregistered slots in the elapsed part of a ticker's bounds."""
         now = datetime.fromisoformat(evaluated)
-        last_due = now - BAR_INTERVAL
         first = date.fromisoformat(start)
-        last = min(date.fromisoformat(end), last_due.date())
+        last = min(date.fromisoformat(end), now.astimezone(EASTERN).date())
         if last < first:
             return
 
         counts = dict(db.execute(
             """
-            SELECT date_utc, COUNT(*) FROM expected_slots
-            WHERE symbol = ? AND date_utc BETWEEN ? AND ?
-            GROUP BY date_utc
+            SELECT session_date, COUNT(*) FROM expected_slots
+            WHERE symbol = ? AND session_date BETWEEN ? AND ?
+            GROUP BY session_date
             """,
             (symbol, start, last.isoformat()),
         ))
-        for offset in range((last - first).days + 1):
-            day = first + timedelta(days=offset)
-            due = DAY_BARS
-            if day == now.date():
-                due = (now.hour * 60 + now.minute) // (BAR_INTERVAL.seconds // 60)
-            if counts.get(day.isoformat(), 0) < due:
-                Store._insert_slots(db, symbol, eligible_slots(day, day, now))
+        for session in sessions(first, last):
+            if counts.get(session.date.isoformat(), 0) < session.due_bars(now):
+                Store._insert_slots(db, symbol, eligible_slots(session.date, session.date, now))
 
     @staticmethod
     def _insert_slots(db, symbol: str, slots: Iterable[Slot]) -> None:
         """Insert new expectations while retaining existing checked timestamps."""
         db.executemany(
             """
-            INSERT INTO expected_slots (symbol, timestamp_utc, date_utc, time_utc)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO expected_slots (symbol, timestamp_utc, session_date, time_utc, day_bars)
+            VALUES (?, ?, ?, ?, ?)
             ON CONFLICT(symbol, timestamp_utc) DO NOTHING
             """,
             (
-                (symbol, utc_text(slot.timestamp_utc), slot.date_utc.isoformat(), slot.time_utc.isoformat())
+                (symbol, utc_text(slot.timestamp_utc), slot.session_date.isoformat(), slot.time_utc.isoformat(), slot.day_bars)
                 for slot in slots
             ),
         )
@@ -201,12 +199,12 @@ class Store:
             yield CoverageSnapshot(db)
 
     def catalog(self) -> list[Dataset]:
-        """Read all saved pairs and their tracked coverage counts in symbol order."""
+        """Read all saved tickers and their tracked coverage counts in symbol order."""
         with self.snapshot() as snapshot:
             return snapshot.catalog()
 
     def days(self, symbol: str, start: date, end: date) -> list[Day]:
-        """Read UTC coverage for eligible days within an inclusive range."""
+        """Read session coverage for eligible days within an inclusive range."""
         with self.snapshot() as snapshot:
             return snapshot.days(symbol, start, end)
 
@@ -215,16 +213,17 @@ class Store:
         with self._connect() as db:
             rows = db.execute(
                 """
-                SELECT timestamp_utc, status, checked_at_utc
-                FROM coverage
-                WHERE symbol = ? AND date_utc BETWEEN ? AND ?
-                ORDER BY timestamp_utc
+                SELECT c.timestamp_utc, c.session_date, e.day_bars, c.status, c.checked_at_utc
+                FROM coverage AS c JOIN expected_slots AS e USING (symbol, timestamp_utc)
+                WHERE c.symbol = ? AND c.session_date BETWEEN ? AND ?
+                ORDER BY c.timestamp_utc
                 """,
                 (symbol, start.isoformat(), end.isoformat()),
             ).fetchall()
         return [
-            Coverage(Slot(datetime.fromisoformat(stamp)), status, datetime.fromisoformat(checked) if checked else None)
-            for stamp, status, checked in rows
+            Coverage(Slot(datetime.fromisoformat(stamp), date.fromisoformat(day), day_bars),
+                     status, datetime.fromisoformat(checked) if checked else None)
+            for stamp, day, day_bars, status, checked in rows
         ]
 
     def save_page(self, symbol: str, bars: Sequence[Bar], slots: dict[datetime, Slot], now: datetime) -> int:
@@ -240,7 +239,7 @@ class Store:
                     INSERT INTO bars VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(symbol, timestamp_utc) DO NOTHING
                     """,
-                    (symbol, stamp, slot.date_utc.isoformat(), slot.time_utc.isoformat(),
+                    (symbol, stamp, slot.session_date.isoformat(), slot.time_utc.isoformat(),
                      bar.open, bar.high, bar.low, bar.close, bar.volume, checked),
                 ).rowcount
                 if inserted:
@@ -273,23 +272,23 @@ class CoverageSnapshot:
         self._db = db
 
     def catalog(self) -> list[Dataset]:
-        """Read the saved pairs, including coverage counts and evaluation times."""
+        """Read the saved tickers, including coverage counts and evaluation times."""
         rows = self._db.execute("SELECT * FROM catalog ORDER BY symbol").fetchall()
         return [
             Dataset(*row[:4], date.fromisoformat(row[4]), date.fromisoformat(row[5]),
                     datetime.fromisoformat(row[6]), datetime.fromisoformat(row[7]), *row[8:13],
-                    datetime.fromisoformat(row[13]) if row[13] else None, datetime.fromisoformat(row[14]))
+                    datetime.fromisoformat(row[13]) if row[13] else None, datetime.fromisoformat(row[14]), *row[15:])
             for row in rows
         ]
 
     def days(self, symbol: str, start: date, end: date) -> list[Day]:
-        """Read the UTC day summaries for the requested part of the snapshot."""
+        """Read the trading-session summaries for the requested part of the snapshot."""
         rows = self._db.execute(
             """
-            SELECT date_utc, stored_bars, expected_bars, status, day_bars, evaluated_at_utc
+            SELECT session_date, stored_bars, expected_bars, status, day_bars, evaluated_at_utc
             FROM daily_coverage
-            WHERE symbol = ? AND date_utc BETWEEN ? AND ?
-            ORDER BY date_utc
+            WHERE symbol = ? AND session_date BETWEEN ? AND ?
+            ORDER BY session_date
             """,
             (symbol, start.isoformat(), end.isoformat()),
         )

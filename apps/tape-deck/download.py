@@ -6,9 +6,10 @@ from dataclasses import dataclass, replace
 from datetime import date
 import sqlite3
 
-from nicegui import ui
+from nicegui import events, ui
 
 from trade_o_matic.market_data.downloads import Downloads, Receipt, Request
+from trade_o_matic.market_data.schedule import EASTERN
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,7 +33,7 @@ class RangeForm:
 def _receipt_text(receipt: Receipt) -> str:
     """Format the user-facing download result and any recovery instructions."""
     if not receipt.eligible:
-        return "No closed candles are due for these dates."
+        return "No eligible bars are due for these dates."
 
     lines = []
     if receipt.error:
@@ -42,9 +43,9 @@ def _receipt_text(receipt: Receipt) -> str:
             span = str(days[0]) if len(days) == 1 else f"{days[0]} to {days[-1]}"
             lines.append(f"Unfinished dates within {span}. Download again to resume.")
     elif receipt.unresolved == receipt.eligible:
-        lines.append("Binance.US returned no candles for these dates.")
+        lines.append("Alpaca returned no bars for these dates.")
 
-    added_unit = "candle" if receipt.added == 1 else "candles"
+    added_unit = "bar" if receipt.added == 1 else "bars"
     lines.append(
         f"{receipt.added:,} {added_unit} added · {receipt.already_stored:,} already saved · "
         f"{receipt.unresolved:,} missing"
@@ -61,7 +62,7 @@ def show_download(
     on_clear: Callable[[], None] | None = None,
     visible_repair: Request | None = None,
 ) -> RangeForm:
-    """Show a pair entry form or a range form bound to a saved pair."""
+    """Show a ticker entry form or a range form bound to a saved ticker."""
     busy = False
     empty_range = None
     selected = frozenset()
@@ -122,8 +123,9 @@ def show_download(
             empty_range = replace(request, retry_gaps=False)
             retry.set_visibility(True)
 
-    async def submit(retry_gaps: bool = False, *, request: Request | None = None) -> None:
-        """Validate the dates, wait for the download and publish its receipt."""
+    async def submit(retry_gaps: bool = False, *, request: Request | None = None,
+                     input_values: list[str] | None = None) -> None:
+        """Synchronize the submitted fields, validate dates and publish the download receipt."""
         nonlocal busy, empty_range
         if busy or download.is_deleted or (request is None and not can_download):
             return
@@ -132,6 +134,12 @@ def show_download(
             if request is None and selected:
                 request = Request(symbol, min(selected), max(selected), dates=selected, retry_gaps=True)
             elif request is None:
+                # The browser can display a restored or edited native input value
+                # before Quasar emits a model update. Submit the values as displayed.
+                if input_values is not None:
+                    for field, value in zip(fields, input_values, strict=True):
+                        if (field.value or "") != value:
+                            field.set_value(value)
                 if not start.value or not end.value:
                     raise ValueError("Enter a start date and an end date.")
                 bounds = date.fromisoformat(start.value), date.fromisoformat(end.value)
@@ -162,32 +170,45 @@ def show_download(
             if not download.is_deleted:
                 update_controls()
 
+    async def submit_fields(event: events.GenericEventArguments) -> None:
+        """Submit the native form values captured by the browser's action event."""
+        await submit(input_values=event.args)
+
+    async def retry_fields(event: events.GenericEventArguments) -> None:
+        """Retry an empty range only if its displayed fields still match."""
+        await submit(True, input_values=event.args)
+
     fields = []
     pair = None
     if initial and initial[0].dates is None:
         dates = initial[0].start, initial[0].end
-    values = tuple(map(str, dates)) if dates else (None, None)
+    if dates is None:
+        today = downloads.now().astimezone(EASTERN).date()
+        dates = (today, today)
+    values = tuple(map(str, dates))
     if draft:
         values = draft.values
     classes = "download-card catalog-card" if symbol else "download-card"
     with ui.element("section").classes(classes).props('aria-label="Download historical prices"'):
         if symbol:
             ui.html("Date range", tag="h2").classes("catalog-heading")
+        else:
+            ui.label("Alpaca SIP · U.S. equities · Regular trading sessions").classes("catalog-muted q-mb-md")
         with ui.element("div").classes("download-fields"):
             if not symbol:
                 with ui.column().classes("gap-1"):
-                    ui.label("Pair").classes("field-caption")
-                    pair = ui.input().props('outlined dense aria-label="Pair" maxlength=32')
-                    pair.classes("w-full").on("keydown.enter", lambda: submit())
+                    ui.label("Ticker").classes("field-caption")
+                    pair = ui.input().props('outlined dense aria-label="Ticker" maxlength=16')
+                    pair.classes("w-full")
                     fields.append(pair)
-            for index, label in enumerate(("Start date (UTC)", "End date (UTC)")):
+            for index, label in enumerate(("Start date (ET)", "End date (ET)")):
                 with ui.column().classes("gap-1"):
                     ui.label(label).classes("field-caption")
                     field = ui.input(value=values[index])
                     field.props(f'type=date outlined dense aria-label="{label}"').classes("w-full")
                     fields.append(field)
             start, end = fields[-2:]
-            download = ui.button(default_action, on_click=lambda: submit(), icon="south")
+            download = ui.button(default_action, icon="south")
             download.props("no-caps unelevated").classes("download-action")
         clear = ui.button("Clear selection", on_click=on_clear).props("no-caps flat") if on_clear else None
         fill_gaps = None
@@ -197,8 +218,14 @@ def show_download(
             ).props("no-caps flat")
         status = ui.label().props('role=status aria-label="Download result" aria-live=polite').classes("download-status")
         status.set_visibility(False)
-        retry = ui.button("Retry empty range", on_click=lambda: submit(True)).props("no-caps flat")
+        retry = ui.button("Retry empty range").props("no-caps flat")
         retry.set_visibility(False)
+        native_values = ", ".join(f"document.getElementById('{field.html_id}').value" for field in fields)
+        capture_fields = f"() => emit([{native_values}])"
+        download.on("click", submit_fields, js_handler=capture_fields)
+        retry.on("click", retry_fields, js_handler=capture_fields)
+        if pair is not None:
+            pair.on("keydown.enter", submit_fields, js_handler=capture_fields)
         for field in fields:
             field.on_value_change(edited)
         if initial:

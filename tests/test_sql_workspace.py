@@ -32,17 +32,17 @@ class SQLQueryTests(unittest.TestCase):
         self.path = directory / "prices #?.sqlite3"
         self.store = Store(self.path)
         self.queries = Queries(self.path)
-        self.first = Slot(NO_BAR)
-        self.second = Slot(NO_BAR + timedelta(minutes=15))
-        self.store.register("BTCUSD", self.first.date_utc, self.second.date_utc,
+        self.first = Slot(NO_BAR, NO_BAR.date(), 26)
+        self.second = Slot(NO_BAR + timedelta(minutes=15), NO_BAR.date(), 26)
+        self.store.register("AAPL", self.first.session_date, self.second.session_date,
                             [self.first, self.second], EVALUATED)
         self._save(self.first)
 
     def _save(self, slot):
         """Save one synthetic candle through the production writer."""
         stamp = slot.timestamp_utc
-        bar = Bar(stamp, "100.0000000000000001", "102", "99", "101", "0.000001")
-        return self.store.save_page("BTCUSD", [bar], {stamp: slot}, EVALUATED)
+        bar = Bar(stamp, "100.0000000000000001", "102", "99", "101", 1234)
+        return self.store.save_page("AAPL", [bar], {stamp: slot}, EVALUATED)
 
     def test_read_only_limits(self):
         """Check one-statement reads, exact truncation, and denied operations."""
@@ -62,11 +62,11 @@ class SQLQueryTests(unittest.TestCase):
         self.assertEqual(self.queries.preview_sql("SELECT count(*) FROM bars; -- saved").rows, ((1,),))
         public = """
             SELECT b.open, d.status, c.symbol, s.status
-            FROM bars b JOIN daily_coverage d USING (symbol, date_utc)
+            FROM bars b JOIN daily_coverage d USING (symbol, session_date)
             JOIN catalog c USING (symbol) JOIN coverage s USING (symbol, timestamp_utc)
         """
         self.assertEqual(self.queries.preview_sql(public).rows,
-                         (("100.0000000000000001", "partial", "BTCUSD", "stored"),))
+                         (("100.0000000000000001", "partial", "AAPL", "stored"),))
 
         before = self.path.read_bytes()
         attachment = self.path.with_name("attachment.sqlite3")
@@ -106,7 +106,7 @@ class SQLBrowserTests(BrowserHarness):
         store = Store(self.database)
         seed(store)
         page = self._boot(EVALUATED.isoformat(), str(int(NO_BAR.timestamp()) * 1000))
-        coverage = page.get_by_role("region", name="Candle coverage")
+        coverage = page.get_by_role("region", name="Bar coverage")
         expect(coverage).to_contain_text("Partial 2")
         expect(coverage).to_contain_text("Missing 3")
         page.get_by_role("link", name="SQL workspace").click()
@@ -121,7 +121,7 @@ class SQLBrowserTests(BrowserHarness):
 
         page.get_by_role("link", name="Data catalog").click()
         page.get_by_role("button", name="Fill all gaps", exact=True).click()
-        expect(coverage).to_contain_text("35,039 of 35,040 bars")
+        expect(coverage).to_contain_text("6,501 of 6,502 bars")
         expect(coverage).to_contain_text("Partial 1")
         expect(coverage).to_contain_text("Missing 0")
         page.get_by_role("link", name="SQL workspace").click()
@@ -136,7 +136,7 @@ class SQLBrowserTests(BrowserHarness):
         """Run all presets, switch pairs, and preview custom SQL without any fetch."""
         store = Store(self.database)
         seed(store)
-        seed(store, "ETHUSD", gaps=False)
+        seed(store, "MSFT", gaps=False)
         page = self._boot(EVALUATED.isoformat())
         page.get_by_role("link", name="SQL workspace").click()
         run = page.get_by_role("button", name="Run query")
@@ -144,27 +144,27 @@ class SQLBrowserTests(BrowserHarness):
         status = page.get_by_role("status", name="Query result")
         editor = page.get_by_role("textbox", name="SQL query")
         for preset, count in [("Latest prices", 100), ("Gap days", 5),
-                              ("Missing intervals", 100), ("Bars per day", 100)]:
+                              ("Missing intervals", 82), ("Bars per day", 100)]:
             with self.subTest(preset=preset):
                 page.get_by_role("button", name=preset, exact=True).click()
                 run.click()
                 expect(results.get_by_role("row")).to_have_count(count + 1)
         expect(status).to_contain_text("truncated")
 
-        page.get_by_label("SQL pair", exact=True).click()
-        page.get_by_role("option", name="ETHUSD", exact=True).click()
+        page.get_by_label("SQL ticker", exact=True).click()
+        page.get_by_role("option", name="MSFT", exact=True).click()
         page.get_by_role("button", name="Gap days", exact=True).click()
         run.click()
         expect(status).to_have_text("0 rows")
 
         editor.fill("SELECT symbol, stored_bars FROM catalog ORDER BY symbol")
         run.click()
-        expect(results.get_by_role("cell", name="BTCUSD", exact=True)).to_be_visible()
-        expect(results.get_by_role("cell", name="ETHUSD", exact=True)).to_be_visible()
+        expect(results.get_by_role("cell", name="AAPL", exact=True)).to_be_visible()
+        expect(results.get_by_role("cell", name="MSFT", exact=True)).to_be_visible()
         editor.fill("DELETE FROM bars")
         run.click()
         expect(status).to_contain_text("read-only")
         expect(results.get_by_role("row")).to_have_count(0)
         page.get_by_role("link", name="Data catalog").click()
-        expect(page.get_by_role("heading", name="ETHUSD", exact=True)).to_be_visible()
+        expect(page.get_by_role("heading", name="MSFT", exact=True)).to_be_visible()
         self.assertEqual(self._recorded(), [])

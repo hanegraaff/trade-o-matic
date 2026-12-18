@@ -1,7 +1,9 @@
-"""Synthetic exchange responses independent of the candle planner."""
+"""Synthetic Alpaca responses independent of the equity planner."""
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
+import json
 
 import httpx
 
@@ -29,22 +31,45 @@ class Clock:
         self.elapsed += seconds
 
 
-def bar(open_time):
-    """Build a synthetic exchange candle opening at the supplied epoch millisecond."""
-    return [
-        open_time, "100.0000000000000001", "102.00", "99.00", "101.00", "0.00000001",
-        open_time + 899_999, "0.00000101", 1, "0.00000001", "0.00000101", "0",
-    ]
+EASTERN = ZoneInfo("America/New_York")
+HOLIDAYS = frozenset(date.fromisoformat(day) for day in (
+    "2025-12-25", "2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03",
+    "2026-05-25", "2026-06-19", "2026-07-03", "2026-09-07", "2026-11-26", "2026-12-25",
+))
+EARLY_DAYS = frozenset(date.fromisoformat(day) for day in ("2025-11-28", "2025-12-24", "2026-11-27", "2026-12-24"))
+
+
+def fixture_sessions(start, end):
+    """Yield independent test dates, opening instants and session sizes."""
+    for index in range((end - start).days + 1):
+        day = start + timedelta(days=index)
+        if day.weekday() < 5 and day not in HOLIDAYS:
+            opens = datetime.combine(day, time(9, 30), EASTERN).astimezone(timezone.utc)
+            yield day, opens, 14 if day in EARLY_DAYS else 26
+
+
+def bar(stamp):
+    """Build a stock-bar response with a UTC timestamp and integer share volume."""
+    return {"t": stamp.isoformat().replace("+00:00", "Z"), "o": 100.125,
+            "h": 102, "l": 99, "c": 101, "v": 1234, "n": 10, "vw": 100.5}
 
 
 def matching_rows(params):
-    """Generate synthetic candles for the page's time bounds and row limit."""
-    start = int(params["startTime"])
-    end = int(params["endTime"])
-    return [bar(stamp) for stamp in range(start, end + 1, 900_000)][:int(params["limit"])]
+    """Generate bars within the requested inclusive date-time bounds."""
+    first, last = (datetime.fromisoformat(params[key]) for key in ("start", "end"))
+    return [bar(stamp) for _, opens, count in fixture_sessions(first.date(), last.date())
+            for index in range(count) if first <= (stamp := opens + timedelta(minutes=15 * index)) <= last]
 
 
-class RecordingBinanceUS:
+def response(call, rows=None, token=None, *, headers=None):
+    """Encode a stock-bars page, retaining the fixture's exact decimal price."""
+    rows = matching_rows(call.url.params) if rows is None else rows
+    return httpx.Response(200, headers=headers, content=json.dumps(
+        {"bars": {call.url.params["symbols"]: rows}, "next_page_token": token}
+    ).replace('"o": 100.125', '"o": 100.0000000000000001'))
+
+
+class RecordingAlpaca:
     """Record requests and attempt times before returning synthetic responses."""
     def __init__(self, clock, respond=None):
         """Start an empty request log with a clock and optional response handler."""
@@ -56,7 +81,7 @@ class RecordingBinanceUS:
     @staticmethod
     def complete(request):
         """Return a populated response for the requested candle page."""
-        return httpx.Response(200, json=matching_rows(request.url.params))
+        return response(request)
 
     def __call__(self, request):
         """Record the request and forward it to the fixture's response handler."""
@@ -67,7 +92,6 @@ class RecordingBinanceUS:
 
 def serve_fixture(directory, port, evaluated=None, omit_once=None):
     """Serve the production UI with deterministic candle responses on loopback."""
-    import json
     from pathlib import Path
     import sys
 
@@ -75,7 +99,7 @@ def serve_fixture(directory, port, evaluated=None, omit_once=None):
     sys.path.insert(0, str(app if app.is_dir() else Path("/app/apps/tape-deck")))
 
     from main import run
-    from trade_o_matic.market_data.binance_us import BinanceUS
+    from trade_o_matic.market_data.alpaca import Alpaca
     from trade_o_matic.market_data.downloads import Downloads
     from trade_o_matic.market_data.store import Store
 
@@ -90,21 +114,21 @@ def serve_fixture(directory, port, evaluated=None, omit_once=None):
         params = dict(call.url.params)
         with requests.open("a") as output:
             output.write(json.dumps(params) + "\n")
-        if params["symbol"] == "FAIL":
+        if params["symbols"] == "FAIL":
             return httpx.Response(403)
-        if params["symbol"] == "EMPTY" and not empty_returned:
+        if params["symbols"] == "EMPTY" and not empty_returned:
             empty_returned = True
-            return httpx.Response(200, json=[])
+            return response(call, [])
         rows = matching_rows(params)
-        if any(row[0] == omitted_open for row in rows):
-            rows = [row for row in rows if row[0] != omitted_open]
+        if any(int(datetime.fromisoformat(row["t"]).timestamp() * 1000) == omitted_open for row in rows):
+            rows = [row for row in rows if int(datetime.fromisoformat(row["t"]).timestamp() * 1000) != omitted_open]
             omitted_open = None
-        return httpx.Response(200, json=rows)
+        return response(call, rows)
 
     clock = Clock(reference=datetime.fromisoformat(evaluated) if evaluated else NOW)
-    provider = BinanceUS(transport=httpx.MockTransport(respond), now=clock.now,
+    provider = Alpaca("synthetic-data-token", transport=httpx.MockTransport(respond), now=clock.now,
                          monotonic=clock.monotonic, sleep=clock.sleep)
-    run(Downloads(Store(Path(directory) / "binance-us-spot.sqlite3"), provider, now=clock.now), port=port)
+    run(Downloads(Store(Path(directory) / "equity-history.sqlite3"), provider, now=clock.now), port=port)
 
 
 if __name__ == "__main__":

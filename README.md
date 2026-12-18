@@ -4,36 +4,63 @@
 
 **Choose the history you want. Let tape-deck work out what to fetch.**
 
-A local market data orchestrator for Python research. Download closed 15-minute candles for Binance.US Spot pairs and keep a private copy for local research.
+A local market data orchestrator for Python research. Download 15-minute U.S. equity bars from Alpaca and keep a private copy for local research.
 
-[Roadmap](ROADMAP.md) · [Detailed design](docs/superpowers/specs/2026-12-12-tape-deck-design.md) · Screenshots use synthetic data
+[Roadmap](ROADMAP.md) · [Detailed design](docs/superpowers/specs/2026-12-17-alpaca-equity-history-design.md) · Screenshots use synthetic data
 
-Download candles, repair coverage gaps and explore the saved history with SQL or JupyterLab.
+Download bars, repair coverage gaps and explore the saved history with SQL or JupyterLab.
 
-Binance.US Spot trades around the clock, so every full UTC day in the sample expects 96 candles, including weekends and holidays. Green marks complete data, striped amber marks partial data, and coral marks dates with zero saved candles. [Binance.US trading hours](https://www.binance.us/trading-rules)
+Regular U.S. equity sessions run from 9:30 a.m. to 4 p.m. Eastern Time, with 26 fifteen-minute bars on a normal day and 14 on a 1 p.m. early close. Closed dates are gray, complete sessions green, partial sessions striped amber, and missing sessions coral. [NYSE trading hours](https://www.nyse.com/trade/hours-calendars)
 
-![A 24/7 BTCUSD coverage calendar with three missing days and two partial days](docs/images/tape-deck/catalog.png)
+![Synthetic AAPL session coverage](docs/images/tape-deck/equity-catalog.png)
+
+### Configure Alpaca API keys
+
+In the directory containing `compose.yaml` that you use to run tape-deck, create a local environment file.
+
+```sh
+touch .env
+chmod 600 .env
+```
+
+Open `.env` in your editor and set both values using the API key ID and secret from your Alpaca account dashboard.
+
+```dotenv
+APCA_API_KEY_ID=your_api_key_id
+APCA_API_SECRET_KEY=your_api_secret_key
+```
+
+Docker Compose reads `.env` automatically. The file is covered by `.gitignore` and excluded from the Docker build context. Only the tape-deck downloader receives the keys, and it uses them for historical stock data requests. Jupyter receives no Alpaca credentials. [Alpaca market data authentication](https://docs.alpaca.markets/us/docs/market-data-faq)
 
 ### Run the first download
 
-With Docker and the Compose plugin installed, create the private data directory.
+With Docker and the Compose plugin installed, create the private data directory and the optional OAuth token's file. Leave the token file empty when using API keys.
 
 ```sh
 mkdir -p .private/tape-deck/data
 chmod 700 .private/tape-deck .private/tape-deck/data
+touch .private/tape-deck/alpaca-token
+chmod 600 .private/tape-deck/alpaca-token
 export TAPE_DECK_UID="$(id -u)" TAPE_DECK_GID="$(id -g)"
 docker compose up --build
 ```
 
-Open <http://127.0.0.1:8080>, enter a Binance.US Spot pair such as `BTCUSD` and inclusive UTC dates, and click **Download**. The result shows the candles added, already saved and still missing. Weekends count. A candle becomes eligible when its 15-minute interval closes.
+Open <http://127.0.0.1:8080>, enter a U.S. equity ticker such as `AAPL`, adjust the inclusive New York session dates if needed, and click **Download**. Both dates default to today in Eastern Time. The result shows bars added, already saved and still missing. A bar becomes eligible 15 minutes after its interval closes. Weekends and market holidays have no due bars.
 
-After the first candle is saved, tape-deck opens the coverage catalog. Choose a saved pair, move between twelve-month windows, or select UTC days to download just those dates. Click a gap row to load its bounds into the date inputs. The earliest ten gap dates are available as shortcuts. **Add pair** opens the download form. Browsing saved coverage uses the local database.
+After the first bar is saved, tape-deck opens the coverage catalog. Choose a saved ticker, move between twelve-month windows, or select trading dates to download just those dates. Click a gap row to load its bounds into the date inputs. The earliest ten gap dates are available as shortcuts. **Add ticker** opens the download form. Browsing saved coverage uses the local database.
 
-Open **SQL workspace** from the catalog to run **Latest prices**, **Gap days**, **Missing intervals** or **Bars per day** for the selected pair. Edit the preset or query any of the four relations listed under **SQLite schema**. The workspace binds `:pair` to the selected pair. Queries run offline against saved data, with a two-second limit and a preview of up to 100 rows. Custom queries support a set of built-in SQLite functions. SQL statements, individual values and rows have a 64 KiB limit.
+Open **SQL workspace** from the catalog to run **Latest prices**, **Gap days**, **Missing intervals** or **Bars per day** for the selected ticker. Edit the preset or query any of the four relations listed under **SQLite schema**. The workspace binds `:symbol` to the selected ticker. Queries run offline against saved data, with a two-second limit and a preview of up to 100 rows. Custom queries support a set of built-in SQLite functions. SQL statements, individual values and rows have a 64 KiB limit.
 
-The app uses Binance.US public market data without exchange credentials. Confirm your access and permission to retain data privately before downloading real candles. Private exchange verification is pending. [Binance.US candlestick endpoint](https://docs.binance.us/#get-candlestick-data)
+The complete API key pair takes precedence over an existing OAuth token. If both environment variables are empty, tape-deck uses the pre-issued OAuth token granted the `data` scope from the private token file. With neither credential configured, local browsing works. After updating `.env`, recreate the downloader from the same directory.
 
-SQLite lives in `.private/tape-deck/data/binance-us-spot.sqlite3` and survives container recreation. Existing databases from Sprint 1 are preserved in their original files. Set `TAPE_DECK_DATA_DIR` to use another private directory. Set `TAPE_DECK_RATE_LIMIT` to a positive value below 180 to reduce the per-minute request budget. Dates begin on January 1, 2017. Actual history varies by pair.
+```sh
+export TAPE_DECK_UID="$(id -u)" TAPE_DECK_GID="$(id -g)"
+docker compose up --build --detach tape-deck
+```
+
+Confirm your account permits consolidated SIP historical access and private retention. Provider verification is pending. [Alpaca OAuth scopes](https://docs.alpaca.markets/us/docs/using-oauth2-and-trading-api) · [Alpaca market data FAQ](https://docs.alpaca.markets/us/docs/market-data-faq)
+
+SQLite lives in `.private/tape-deck/data/equity-history.sqlite3` and survives container recreation. Earlier databases remain in their original files. Set `TAPE_DECK_DATA_DIR` or `TAPE_DECK_TOKEN_FILE` to use other private paths. Set `TAPE_DECK_RATE_LIMIT` below 180 to reduce the per-minute request budget. The local calendar covers 1990–2050, while actual history depends on the ticker and Alpaca's data availability. The catalog records Alpaca SIP, raw adjustment and the interval.
 
 ### Open the saved history in JupyterLab
 
@@ -42,6 +69,8 @@ Create both private directories and start the optional research profile.
 ```sh
 mkdir -p .private/tape-deck/data .private/tape-deck/notebooks
 chmod 700 .private/tape-deck .private/tape-deck/data .private/tape-deck/notebooks
+touch .private/tape-deck/alpaca-token
+chmod 600 .private/tape-deck/alpaca-token
 export TAPE_DECK_UID="$(id -u)" TAPE_DECK_GID="$(id -g)"
 docker compose --profile research up --build --detach
 docker compose --profile research logs --follow jupyter
@@ -54,7 +83,7 @@ docker compose --profile research cp jupyter:/opt/tape-deck/getting_started.ipyn
   "${TAPE_DECK_NOTEBOOK_DIR:-.private/tape-deck/notebooks}/getting_started.ipynb"
 ```
 
-Open the copy in JupyterLab and edit its pair and dates. The notebook demonstrates `read_bars`, `read_coverage`, `read_daily_coverage` and direct SQLite. The Python readers return ordered DataFrames for inclusive UTC dates. A range beyond the saved history returns the available rows, and a disjoint range returns an empty DataFrame with the same columns. Prices and volumes are exact decimal strings. Coverage shows the saved snapshot.
+Open the copy in JupyterLab and edit its ticker and dates. The notebook demonstrates `read_bars`, `read_coverage`, `read_daily_coverage` and direct SQLite. The Python readers return ordered DataFrames for inclusive New York session dates. A range beyond the saved history returns the available rows, and a disjoint range returns an empty DataFrame with the same columns. Prices are exact decimal strings, share volume is integer, and timestamps are UTC. Coverage shows the saved snapshot.
 
 After saving data, run `docker compose stop tape-deck` to keep working with JupyterLab offline. Compose mounts the data directory read-only and keeps notebook edits in a separate writable directory. Set `TAPE_DECK_NOTEBOOK_DIR` or `TAPE_DECK_JUPYTER_PORT` to change the notebook directory or loopback port. Create custom directories before starting Compose. For Python outside Docker, install `.[research]` and set `TAPE_DECK_DATABASE` to the saved SQLite file.
 
@@ -74,24 +103,24 @@ With Docker running, set `TAPE_DECK_TEST_DOCKER=1` for the same command to inclu
 
 ### One request from you
 
-![First launch with a pair, two UTC dates and Download](docs/images/tape-deck/first-run.png)
+![First launch with a ticker, two session dates and Download](docs/images/tape-deck/equity-first-run.png)
 
 ```mermaid
 flowchart LR
-    A[Pair and UTC dates] --> B{All saved?}
+    A[Ticker and session dates] --> B{All saved?}
     B -->|Yes| C[Ready for research]
     B -->|No| D[Batch gaps]
     D --> E[Fetch and save pages]
     E --> C
 ```
 
-The planner checks for closed UTC candles, skips saved prices and picks up after interruptions. A fully covered range costs **zero API calls**.
+The planner checks for eligible session bars, skips saved prices and picks up after interruptions. A fully covered range costs **zero API calls**.
 
 ### Five days with gaps
 
-In this sample year, 292 of 35,040 fifteen-minute candles are missing. Three request windows cover all five days. Choose a subset or fill them all. Any gap Binance.US can’t fill stays visible.
+In this sample year, 82 of 6,502 fifteen-minute bars are missing. Three request windows cover all five days. Choose a subset or fill them all. Any gap Alpaca can’t fill stays visible.
 
-![Three consecutive days and one separate partial day selected for repair](docs/images/tape-deck/selection.png)
+![Three consecutive days and one separate partial day selected for repair](docs/images/tape-deck/equity-selection.png)
 
 ### One local copy
 
@@ -108,6 +137,6 @@ SQL and JupyterLab read the same saved prices offline.
 <details>
 <summary>Preview the SQL workspace</summary>
 
-![A read-only SQL query returns the same five days with gaps](docs/images/tape-deck/sql.png)
+![A read-only SQL query returns the same five days with gaps](docs/images/tape-deck/equity-sql.png)
 
 </details>

@@ -1,4 +1,4 @@
-"""Explore saved prices and coverage with pair presets or custom SQL."""
+"""Explore saved prices and coverage with ticker presets or custom SQL."""
 
 import sqlite3
 from urllib.parse import urlencode
@@ -70,7 +70,7 @@ async def show_sql_workspace(store: Store, requested_pair: str) -> None:
             if not submit.enabled:
                 return
             sql = editor.value
-            params = {"pair": pair.value}
+            params = {"symbol": pair.value, "pair": pair.value}
             submit.disable()
             editor.disable()
             pair.disable()
@@ -104,7 +104,7 @@ async def show_sql_workspace(store: Store, requested_pair: str) -> None:
                     with ui.row().classes("sql-title w-full"):
                         ui.html("SQL query", tag="h2").classes("catalog-heading")
                         pair = ui.select(symbols, value=selected, on_change=change_pair).props(
-                            'outlined dense aria-label="SQL pair"'
+                            'outlined dense aria-label="SQL ticker"'
                         )
                         pair.set_enabled(bool(symbols))
                     with ui.row().classes("sql-presets q-mt-md"):

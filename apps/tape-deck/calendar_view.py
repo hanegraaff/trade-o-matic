@@ -1,16 +1,17 @@
-"""Render a UTC coverage map and its actionable gap lists."""
+"""Render a trading-session coverage map and its actionable gap lists."""
 
 from calendar import month_abbr, monthrange
 from collections.abc import Callable, Sequence
-from datetime import date, timedelta
+from datetime import date
 
 from nicegui import ui
 
 from trade_o_matic.market_data.store import Day
+from trade_o_matic.market_data.schedule import sessions
 
 DAY_STATES = {
     "complete": "Complete", "partial": "Partial", "missing": "Missing",
-    "in_progress": "In progress", "pending": "Nothing due yet",
+    "in_progress": "In progress", "pending": "Nothing due yet", "closed": "Market closed",
 }
 
 STYLES = """
@@ -35,6 +36,7 @@ STYLES = """
     }
     .day-missing { background: #ed9e8f; border-color: #a94432; }
     .day-in_progress { border: 2px solid #2a8060; background: #fff; }
+    .day-closed { background: #e6e9e7; border-color: #d2d8d4; cursor: default; }
     .day-pending { border-color: #acbdb4; background: #fff; }
     .coverage-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; }
     .state-label { display: inline-flex; align-items: center; gap: 7px; }
@@ -82,6 +84,7 @@ def show_map(start: date, end: date, days: dict[date, Day],
              on_day: Callable[[date], None]) -> dict[date, ui.element]:
     """Draw each tracked date, returning controls that can show a shared selection."""
     buttons = {}
+    trading_dates = {session.date for session in sessions(start, end)}
 
     def describe(text: str) -> None:
         """Expose a date's coverage in a stable area below the map."""
@@ -98,11 +101,17 @@ def show_map(start: date, end: date, days: dict[date, Day],
                 length = month_end(month).day
                 for number in range(1, 32):
                     if number <= length and start <= (day := month.replace(day=number)) <= end:
+                        if day not in trading_dates:
+                            name = f"{day}, Market closed"
+                            ui.element("span").classes("day-cell day-closed").props(
+                                f'role=img aria-label="{name}" title="{name}"'
+                            )
+                            continue
                         row = days.get(day)
                         status = row.status if row else "pending"
                         due = f"{row.stored_bars} of {row.expected_bars} due" if row else "0 of 0 due"
                         name = f"{day}, {DAY_STATES[status]}, {due}"
-                        summary = f"{name} · {row.day_bars} for the full day" if status == "in_progress" else name
+                        summary = f"{name} · {row.day_bars} for the full day" if row and row.expected_bars < row.day_bars else name
                         cell = ui.element("button").classes(f"day-cell day-{status}")
                         cell.props(f'type=button aria-label="{name}" aria-pressed=false title="{summary}"')
                         cell.on("focus", lambda value=summary: describe(value), args=[])
@@ -123,15 +132,16 @@ def show_gaps(days: Sequence[Day], on_range: Callable[[date, date], None]) -> No
     with ui.element("section").classes("catalog-card").props('aria-label="Days with gaps"'):
         ui.html("Days with gaps", tag="h2").classes("catalog-heading")
         groups = []
+        previous = None
         for day in days:
             if day.status == "partial":
                 groups.append([day])
             elif day.status == "missing":
-                previous = groups[-1][-1] if groups else None
-                if previous and previous.status == "missing" and day.date_utc - previous.date_utc == timedelta(days=1):
+                if previous and previous.status == "missing":
                     groups[-1].append(day)
                 else:
                     groups.append([day])
+            previous = day
         if not groups:
             ui.label("No gaps in this window.").classes("catalog-muted")
             return
@@ -139,11 +149,11 @@ def show_gaps(days: Sequence[Day], on_range: Callable[[date, date], None]) -> No
             for group in reversed(groups):
                 first, last = group[0], group[-1]
                 multiple = first != last
-                span = f"{first.date_utc} to {last.date_utc}" if multiple else str(first.date_utc)
+                span = f"{first.session_date} to {last.session_date}" if multiple else str(first.session_date)
                 state = f"{len(group)} missing days" if multiple else DAY_STATES[first.status]
                 with ui.element("li").props("role=listitem"):
                     row = ui.element("button").classes("gap-row").props('type=button')
-                    row.on("click", lambda a=first.date_utc, b=last.date_utc: on_range(a, b), args=[])
+                    row.on("click", lambda a=first.session_date, b=last.session_date: on_range(a, b), args=[])
                     with row:
                         ui.label(span)
                         state_label(first.status, state)
@@ -164,12 +174,12 @@ def show_missing_dates(days: Sequence[Day], on_day: Callable[[date], None]) -> d
                 count = f"{missing} missing {'bar' if missing == 1 else 'bars'}"
                 with ui.element("li").props("role=listitem"):
                     button = ui.element("button").classes("missing-date")
-                    button.props(f'type=button aria-pressed=false aria-label="{day.date_utc}, {count}"')
-                    button.on("click", lambda value=day.date_utc: on_day(value), args=[])
+                    button.props(f'type=button aria-pressed=false aria-label="{day.session_date}, {count}"')
+                    button.on("click", lambda value=day.session_date: on_day(value), args=[])
                     with button:
-                        ui.label(str(day.date_utc))
+                        ui.label(str(day.session_date))
                         ui.label(count).classes("catalog-muted")
-                    buttons[day.date_utc] = button
+                    buttons[day.session_date] = button
         if len(days) > 10:
             ui.label("...").classes("catalog-muted missing-overflow").props(
                 'role=img aria-label="More missing dates" title="More missing dates"'
