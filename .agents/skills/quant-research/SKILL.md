@@ -1,6 +1,6 @@
 ---
 name: quant-research
-description: Use when proposing, resuming, running or independently validating a trading hypothesis, historical experiment or backtest, or evaluating a candidate for productionization in trade-o-matic.
+description: Use when proposing, resuming, running or independently validating a trading hypothesis, historical experiment or backtest, or evaluating a candidate for productionization in trade-o-matic. Also use for trading research reports and walkthrough notebooks.
 ---
 
 # Quantitative research
@@ -13,6 +13,10 @@ Choose the entry point from the request and investigation record. The coordinato
 | Resume or run | Approved charter, trial index and remaining allowance | [Run record](templates/run.md), updated trial history and conclusion within the approved scope |
 | Validate | Frozen candidate, protocol revision, all trials and permitted confirmation data | Independent verdict, commands, reproduced results and limitations |
 | Promote | Frozen definition, research report and validator verdict | Mark's productionization decision and, if approved, an ordinary engineering plan |
+
+## Reports and notebooks
+
+For study output, follow [the reporting guide](references/reporting.md) and use [the house stylesheet](assets/report.css). A completed historical study delivers a linked, offline HTML report, a runnable step-by-step Jupyter notebook and trade records. Show executions directly on the instrument price chart. Label a proposal, coverage check or blocked run separately. Preserve source records, trial history and negative results when revising presentation.
 
 ## Charter and storage
 

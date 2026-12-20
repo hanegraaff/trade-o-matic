@@ -64,6 +64,8 @@ SQLite lives in `.private/tape-deck/data/equity-history.sqlite3` and survives co
 
 ### Open the saved history in JupyterLab
 
+The current checkout removed the Jupyter Dockerfile and starter notebook in `8c4972e`. An existing Jupyter image can still run. [Sprint 8](ROADMAP.md#sprint-8) proposes restoring clean builds. The steps below assume you already have the image.
+
 Create both private directories and start the optional research profile.
 
 ```sh
@@ -72,11 +74,11 @@ chmod 700 .private/tape-deck .private/tape-deck/data .private/tape-deck/notebook
 touch .private/tape-deck/alpaca-token
 chmod 600 .private/tape-deck/alpaca-token
 export TAPE_DECK_UID="$(id -u)" TAPE_DECK_GID="$(id -g)"
-docker compose --profile research up --build --detach
+docker compose --profile research up --no-build --no-deps --detach jupyter
 docker compose --profile research logs --follow jupyter
 ```
 
-When the generated token appears, press Ctrl+C to stop following the logs. The containers keep running. Open <http://127.0.0.1:8888> and enter the token. Keep the token private. Save a range in tape-deck, then copy the [example notebook](research/getting_started.ipynb) into your notebook directory.
+When the generated token appears, press Ctrl+C to stop following the logs. The containers keep running. Open <http://127.0.0.1:8888> and enter the token. Keep the token private. Save a range in tape-deck, then copy the example notebook from the image into your notebook directory.
 
 ```sh
 docker compose --profile research cp jupyter:/opt/tape-deck/getting_started.ipynb \

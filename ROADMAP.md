@@ -14,11 +14,12 @@
 | [4](#sprint-4) | Fill the gaps in the displayed year | 3 | Merged · [PR #8 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/8) |
 | [5](#sprint-5) | Inspect the database with SQL | 4 | Merged · [PR #9 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/9) |
 | [6](#sprint-6) | Open the same prices in Jupyter | 5 | Merged · [PR #10](https://github.com/hanegraaff/trade-o-matic/pull/10) |
-| [7](#sprint-7) | Download Alpaca equity prices and use them in Jupyter | 6 | In review · [PR #11 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/11) |
+| [7](#sprint-7) | Download Alpaca equity prices and use them in Jupyter | 6 | Merged · [PR #11 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/11) |
+| [8](#sprint-8) | Write a historical trading notebook with buy, sell, positions, trades and P&L | 7 | [Design proposed](docs/superpowers/specs/2026-12-20-notebook-trading-design.md) · awaiting Mark’s review |
 
 Each sprint ships a usable change. Record its branch, blockers, review evidence and merged PR in the table as work progresses. Use a fixed clock, synthetic data and a recording provider stand-in. Count HTTP attempts separately from request windows, since one window can require multiple pages.
 
-The first six sprints describe the capabilities shipped at those revisions. Sprint 7 defines the equity data milestone.
+The first six sprints describe the capabilities shipped at those revisions. Sprint 7 defines the equity data milestone. Sprint 8 proposes the first simulation framework.
 
 ## Sprint 1
 
@@ -148,6 +149,20 @@ Use regular New York trading sessions, including holidays and early closes. Read
 **Release check.** With authorized access and private retention, compare one saved historical session with the Alpaca SIP response and repeat for zero additional calls. Provider verification is pending.
 
 [Implementation plan and acceptance evidence](docs/superpowers/plans/2026-12-17-alpaca-equity-history.md)
+
+## Sprint 8
+
+### Read and simulate a trading strategy in Jupyter
+
+[Specification, notebook example and portfolio data model](docs/superpowers/specs/2026-12-20-notebook-trading-design.md) · Design review only. Implementation follows approval and a separate plan.
+
+Use a saved price history, express the rule in Python, call `buy()` and `sell()`, then inspect `show_positions()`, `show_pnl()` and `show_trades()`. Keep each simulated portfolio separate. No broker connection.
+
+| Test | Pass condition |
+| --- | --- |
+| Step through the teaching notebook | Only published bars are visible. A 10:15 decision fills at 10:30. Mark both fills on the price chart. |
+| Buy 10 at $100 and sell at $110 with a 0.10% charge each way | $10,000 becomes $10,097.90. No shares remain. One trade reconciles with two fills. |
+| Build from a clean checkout and replay twice | The Jupyter build inputs are present. Both offline runs agree on trades and net P&L. Rejected orders leave cash and shares untouched. |
 
 ---
 
