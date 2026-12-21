@@ -9,7 +9,7 @@ Mark owns product direction and reviews every pull request. Start at [the roadma
 | Status, blockers, next work | Read the roadmap and verify linked PRs or landed changes. Report the first eligible plan and why any higher priority item is waiting. Keep status queries read-only. |
 | A capability or priority change | Refine the outcome, requirements, constraints, alternatives, reusable components and measurable acceptance with Mark. Put meaningful choices in the spec. Update the single roadmap. |
 | Delivery of an approved plan | Use Superpowers inline delivery as described below. Explicit authorization to implement the agreed design covers routine tasks and fixes. |
-| A strategy idea, experiment, backtest or validation | Use [quant-research](.agents/skills/quant-research/SKILL.md). A new objective starts as a charter for Mark. |
+| A strategy idea, experiment, backtest, validation, research report or trading notebook | Use [quant-research](.agents/skills/quant-research/SKILL.md). A new objective starts as a charter for Mark. |
 | Productionization | Obtain Mark's decision for the exact frozen strategy revision and its independent verdict. Open an ordinary capability plan. Live activation requires a separate explicit release decision. |
 
 ## Deliver one capability

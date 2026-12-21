@@ -1,8 +1,8 @@
 # trade-o-matic roadmap
 
-## Next milestone · tape-deck
+## Next milestone · Historical simulation in Jupyter
 
-**Download U.S. equity prices from Alpaca and explore them in Jupyter.** Choose a ticker and inclusive New York session dates. tape-deck uses regular trading hours to find gaps in 15-minute bars. The app, SQL workspace and Jupyter share one private equity database.
+**Write a trading rule in Python and follow every simulated trade.** Sprint 8 defines the notebook API and portfolio model. Sprint 9 implements them using saved tape-deck prices, with no broker connection.
 
 [Alpaca equity design and data contracts](docs/superpowers/specs/2026-12-17-alpaca-equity-history-design.md) · [Portfolio and current setup](README.md)
 
@@ -14,11 +14,13 @@
 | [4](#sprint-4) | Fill the gaps in the displayed year | 3 | Merged · [PR #8 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/8) |
 | [5](#sprint-5) | Inspect the database with SQL | 4 | Merged · [PR #9 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/9) |
 | [6](#sprint-6) | Open the same prices in Jupyter | 5 | Merged · [PR #10](https://github.com/hanegraaff/trade-o-matic/pull/10) |
-| [7](#sprint-7) | Download Alpaca equity prices and use them in Jupyter | 6 | In review · [PR #11 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/11) |
+| [7](#sprint-7) | Download Alpaca equity prices and use them in Jupyter | 6 | Merged · [PR #11 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/11) |
+| [8](#sprint-8) | Define the notebook trading API, portfolio accounting and acceptance examples | 7 | [Design and reporting guidance · PR #12](https://github.com/hanegraaff/trade-o-matic/pull/12) |
+| [9](#sprint-9) | Run the trading framework in Jupyter and inspect positions, trades and P&L | 8 | Planned · implementation plan pending |
 
 Each sprint ships a usable change. Record its branch, blockers, review evidence and merged PR in the table as work progresses. Use a fixed clock, synthetic data and a recording provider stand-in. Count HTTP attempts separately from request windows, since one window can require multiple pages.
 
-The first six sprints describe the capabilities shipped at those revisions. Sprint 7 defines the equity data milestone.
+The first seven sprints describe the data tools shipped at those revisions.
 
 ## Sprint 1
 
@@ -148,6 +150,27 @@ Use regular New York trading sessions, including holidays and early closes. Read
 **Release check.** With authorized access and private retention, compare one saved historical session with the Alpaca SIP response and repeat for zero additional calls. Provider verification is pending.
 
 [Implementation plan and acceptance evidence](docs/superpowers/plans/2026-12-17-alpaca-equity-history.md)
+
+## Sprint 8
+
+### Design the notebook trading framework
+
+The [specification and notebook example](docs/superpowers/specs/2026-12-20-notebook-trading-design.md) define the trading vocabulary, when prices become available, how orders become fills and how those fills change cash, positions and P&L. The design includes worked examples and acceptance criteria for Sprint 9.
+
+## Sprint 9
+
+### Implement and run the trading framework in Jupyter
+
+Start from the [Sprint 8 design](docs/superpowers/specs/2026-12-20-notebook-trading-design.md) and prepare a separate implementation plan. Restore the missing Jupyter Docker build inputs under `apps/jupyter/` and update Compose, the build allowlist, setup instructions and container tests together.
+
+Use a saved price history, express the rule in Python, call `buy()` and `sell()`, then inspect `show_positions()`, `show_pnl()` and `show_trades()`. Keep each simulated portfolio separate. No broker connection.
+
+| Test | Pass condition |
+| --- | --- |
+| Step through the teaching notebook | Only published bars are visible. A 10:15 decision fills at 10:30. Mark both fills on the price chart. |
+| Buy 10 at $100 and sell at $110 with a 0.10% charge each way | $10,000 becomes $10,097.90. No shares remain. One trade reconciles with two fills. |
+| Sell part of a position built from multiple purchases | Match the oldest shares first. Reconcile remaining shares, fees, realized P&L and unrealized P&L with the design’s worked example. |
+| Build from a clean checkout and replay twice | The Jupyter build inputs are present. Both offline runs agree on trades and net P&L. Rejected orders leave cash and shares untouched. |
 
 ---
 

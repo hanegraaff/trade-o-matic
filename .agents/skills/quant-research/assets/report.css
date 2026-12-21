@@ -1,0 +1,20 @@
+/* Inline in the offline report. See references/reporting.md for the element names. */
+*{box-sizing:border-box}body{margin:0;color:#19364a;font:17px/1.62 system-ui,sans-serif;background:#fafbf9}
+main{max-width:1200px;margin:auto;padding:32px 4vw 70px}header{font-size:13px;font-weight:700;letter-spacing:1.3px;color:#07674f;border-bottom:2px solid #0d765a;padding-bottom:12px}
+h1{font-size:clamp(30px,4vw,49px);line-height:1.12;letter-spacing:-1.6px;max-width:880px;margin:40px 0 23px}
+h2{margin:44px 0 12px;line-height:1.18;letter-spacing:-.6px;font-size:27px}p,li{max-width:82ch}li{margin-bottom:10px}h1+p{font-size:21px}a{color:#05614c;text-underline-offset:3px}figure{margin:20px 0;overflow:auto;background:white;border:1px solid #dbe4e4;border-radius:10px}
+svg{display:block;width:100%;min-width:720px}table{font-size:14px;border-collapse:collapse;background:white;white-space:nowrap;min-width:100%;font-variant-numeric:tabular-nums}
+td,th{padding:10px;text-align:right;border-bottom:1px solid #dae4e6}th{font-weight:600;background:#18394a;color:white}td:first-child,th:first-child{text-align:left}
+.scroll{overflow:auto;margin:18px 0}tbody tr:hover{background:#edf4f1}
+#fills{max-height:610px;overflow:auto}#fills>div{overflow:visible!important}
+#fills th{padding:8px}#fills td{padding:9px 7px}#fills thead{position:sticky;top:0}#fills tbody th{background:#edf1f5;color:#526478}
+select{border:1px solid #9daeb2;padding:7px;background:white;color:#17334b;border-radius:5px;font:inherit}label,output{margin:6px 12px 15px 0;display:inline-block;font-size:15px}output{font-weight:600}
+@media print{#fills,.scroll,figure{max-height:none;overflow:visible}#fills td,#fills th{font-size:9px;padding:3px}svg{min-width:0}h2{break-after:avoid}tr,figure{break-inside:avoid}}
+code,pre{overflow-wrap:anywhere;white-space:pre-wrap}summary{cursor:pointer;color:#05614c;font-weight:600}details{margin-top:32px}
+    figcaption{font-size:15px;border-top:1px solid #dbe4e4;padding:12px 22px 16px;font-variant-numeric:tabular-nums}
+    figcaption label{margin:0 15px 6px 0;font-weight:600}
+    #day{accent-color:#007966;width:min(60%,640px);vertical-align:middle}
+    #curve svg{cursor:crosshair}
+    #balances{font-weight:600} #annual tr:last-child{font-weight:700;background:#edf4f1}
+    @media(max-width:760px){#curve svg{min-width:0}#curve text{font-size:23px}#curve text[y="31"]{font-size:22px}#curve text[text-anchor="end"]{font-size:18px}#curve polyline{stroke-width:3px}#curve polyline[stroke="#007966"]{stroke-width:4.5px}figcaption{position:sticky;left:0;width:100%;font-size:14px}#day{width:100%}}
+    @media print{figcaption,#probe{display:none}}
