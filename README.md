@@ -64,7 +64,7 @@ SQLite lives in `.private/tape-deck/data/equity-history.sqlite3` and survives co
 
 ### Open the saved history in JupyterLab
 
-The current checkout removed the Jupyter Dockerfile and starter notebook in `8c4972e`. An existing Jupyter image can still run. [Sprint 8](ROADMAP.md#sprint-8) proposes restoring clean builds. The steps below assume you already have the image.
+Commit `8c4972e` removed the Jupyter Dockerfile and starter notebook. [Sprint 9](ROADMAP.md#sprint-9) includes restoring clean builds. The steps below assume you already have the image.
 
 Create both private directories and start the optional research profile.
 

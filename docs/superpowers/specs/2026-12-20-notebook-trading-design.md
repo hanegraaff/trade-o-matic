@@ -1,6 +1,6 @@
 # Sprint 8 · Read a trading notebook like a set of instructions
 
-**Proposed for Mark’s review · December 20, 2026.** This is a design for historical simulation. The examples describe a future Python API. No trading API ships with this document.
+**Sprint 8 design · December 20, 2026.** The examples describe the historical simulation API to be built in [Sprint 9](../../../ROADMAP.md#sprint-9). No trading API ships with this document.
 
 ## What Mark should be able to read
 
@@ -129,6 +129,6 @@ Use synthetic fixtures, deterministic clocks and the ordinary test entry point. 
 | Calendar and lifecycle | Check DST, an early close with a 12:45 final open, holidays, no trades, a forced exit, interrupted iteration and two simulations sharing prices. Verify an idle day contributes zero and the example run is independent of cell reruns. |
 | Readable delivery | Start with a clean checkout and a synthetic database. Run the notebook twice in fresh, offline Docker kernels. Match fills and results exactly except run IDs. Verify markers against the fill table, the six reading steps and no writes or secrets. |
 
-**Integration dependency.** The current [Compose profile](../../../compose.yaml) refers to two files removed in commit `8c4972e`. A cached image can still run. As part of Sprint 8, provide a buildable Jupyter image and clean synthetic example under `apps/jupyter/`, update Compose, Docker build allowlist, README and [container test](../../../tests/test_research_container.py) together. Preserve the read-only data mount and private writable notebooks. Test clean builds as well as the running image.
+**Sprint 9 integration dependency.** The current [Compose profile](../../../compose.yaml) refers to two files removed in commit `8c4972e`. A cached image can still run. Provide a buildable Jupyter image and clean synthetic example under `apps/jupyter/`. Update Compose, Docker build allowlist, README and [container test](../../../tests/test_research_container.py) together. Preserve the read-only data mount and private writable notebooks. Test clean builds as well as the running image.
 
-**Review boundary.** Mark decides on the proposed first-release defaults, especially long-only, session-end exits, FIFO, next-open timing and whole shares. The builder can choose internal module names, indexing, caching and chart tools within the contracts above. Write the implementation plan after design approval.
+**Sprint 9 planning.** Carry the first-release defaults into the implementation plan, especially long-only positions, session-end exits, FIFO, next-open timing and whole shares. Bring any material changes to Mark. The builder can choose internal module names, indexing, caching and chart tools within the contracts above.
