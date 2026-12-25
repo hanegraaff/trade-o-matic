@@ -16,5 +16,13 @@
 !apps/tape-deck/calendar_view.py
 !apps/tape-deck/sql_workspace.py
 !src/trade_o_matic/market_data/readers.py
-!research/Dockerfile
-!research/getting_started.ipynb
+!src/trade_o_matic/simulation/__init__.py
+!src/trade_o_matic/simulation/prices.py
+!src/trade_o_matic/simulation/account.py
+!src/trade_o_matic/simulation/engine.py
+!src/trade_o_matic/simulation/views.py
+!src/trade_o_matic/simulation/charts.py
+!apps/jupyter/Dockerfile
+!apps/jupyter/example.py
+!apps/jupyter/getting_started.ipynb
+!apps/jupyter/simulation.ipynb

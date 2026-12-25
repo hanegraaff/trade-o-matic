@@ -15,8 +15,8 @@
 | [5](#sprint-5) | Inspect the database with SQL | 4 | Merged · [PR #9 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/9) |
 | [6](#sprint-6) | Open the same prices in Jupyter | 5 | Merged · [PR #10](https://github.com/hanegraaff/trade-o-matic/pull/10) |
 | [7](#sprint-7) | Download Alpaca equity prices and use them in Jupyter | 6 | Merged · [PR #11 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/11) |
-| [8](#sprint-8) | Define the notebook trading API, portfolio accounting and acceptance examples | 7 | [Design and reporting guidance · PR #12](https://github.com/hanegraaff/trade-o-matic/pull/12) |
-| [9](#sprint-9) | Run the trading framework in Jupyter and inspect positions, trades and P&L | 8 | Planned · implementation plan pending |
+| [8](#sprint-8) | Define the notebook trading API, portfolio accounting and acceptance examples | 7 | Merged · [Design and reporting guidance · PR #12](https://github.com/hanegraaff/trade-o-matic/pull/12) |
+| [9](#sprint-9) | Run the trading framework in Jupyter and inspect positions, trades and P&L | 8 | `codex/sprint-9-simulation` · [PR #13 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/13) · awaiting Mark’s review |
 
 Each sprint ships a usable change. Record its branch, blockers, review evidence and merged PR in the table as work progresses. Use a fixed clock, synthetic data and a recording provider stand-in. Count HTTP attempts separately from request windows, since one window can require multiple pages.
 
@@ -161,7 +161,7 @@ The [specification and notebook example](docs/superpowers/specs/2026-12-20-noteb
 
 ### Implement and run the trading framework in Jupyter
 
-Start from the [Sprint 8 design](docs/superpowers/specs/2026-12-20-notebook-trading-design.md) and prepare a separate implementation plan. Restore the missing Jupyter Docker build inputs under `apps/jupyter/` and update Compose, the build allowlist, setup instructions and container tests together.
+Follow the [Jupyter setup](README.md#run-a-historical-simulation-in-jupyterlab) to step through the [synthetic notebook](apps/jupyter/simulation.ipynb). The [implementation plan](docs/superpowers/plans/2026-12-25-notebook-simulation.md) maps the Sprint 8 design to the reader, simulator and offline Docker checks.
 
 Use a saved price history, express the rule in Python, call `buy()` and `sell()`, then inspect `show_positions()`, `show_pnl()` and `show_trades()`. Keep each simulated portfolio separate. No broker connection.
 
