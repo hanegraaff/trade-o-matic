@@ -28,10 +28,10 @@ Raw Alpaca SIP 15-minute regular sessions, USD, long-only whole shares, next-ope
 
 **Interfaces** — Consume the existing bar reader and exchange sessions. Export `read_prices(symbols, *, start, end) -> Prices` with immutable metadata and private session bars.
 
-- [ ] Test a synthetic store for a complete day (26), holiday (0), short day (14), digest change on correction, replacement, bad feed, times, volume, OHLC and missing bars.
-- [ ] Run `python3 -m unittest discover -s tests -p test_simulation_prices.py -v` and observe missing API.
-- [ ] Reuse the reader query on a shared read-only connection. Check database identity and data version before and after. Validate against every scheduled slot and hash input rows, schedule and conventions.
-- [ ] Repeat the focused command and full suite successfully. Commit the snapshot reader and tests.
+- [x] Test a synthetic store for a complete day (26), holiday (0), short day (14), digest change on correction, replacement, bad feed, times, volume, OHLC and missing bars.
+- [x] Run `python3 -m unittest discover -s tests -p test_simulation_prices.py -v` and observe missing API.
+- [x] Reuse the reader query on a shared read-only connection. Check database identity and data version before and after. Validate against every scheduled slot and hash input rows, schedule and conventions.
+- [x] Repeat the focused command and full suite successfully. Commit the snapshot reader and tests.
 
 ### Task 2: Replay and reconcile
 
