@@ -214,3 +214,29 @@ class ReplayTests(SavedHistory):
         self.assertEqual(sim.show_trades().entry_cost.tolist(), [0, D(".01"), 0])
         self.assertEqual(sim.show_trades().exit_cost.tolist(), [0, 0, D(".01")])
         self.assertEqual(sim.cash, 20)
+
+    def test_chart_visibility(self):
+        """A marker discloses the fill only, even when two exits share an open."""
+        self.save(prices={1: ("100", "888", "99", "103")})
+        self.save("DEF")
+        sim = Simulation(self.read("XYZ", "DEF"), cash=250, cost_bps=0)
+        clock = sim.replay()
+        next(clock)
+        sim.buy("XYZ", shares=2)
+        sim.buy("DEF", shares=2)
+        next(clock)
+        chart = sim.show_prices("XYZ", day=DAY)._repr_svg_()
+        self.assertIn("Incomplete", chart)
+        self.assertNotIn("888", chart)
+        self.assertNotIn('class="candle"', chart)
+        self.assertIn('data-fill-id="1"', chart)
+        self.assertNotIn("data-fill-id", sim.show_prices("DEF", day=DAY)._repr_svg_())
+        for step in clock:
+            if step.time == time(15, 30):
+                sim.sell("XYZ", shares=1)
+        chart = sim.show_prices("XYZ", day=DAY)._repr_svg_()
+        self.assertEqual(chart.count('class="candle"'), 26)
+        self.assertEqual(chart.count("data-fill-id"), 3)
+        self.assertIn("888", chart)
+        self.assertIn("Drawdown", sim.show_equity()._repr_svg_())
+        self.assertTrue(sim.complete)

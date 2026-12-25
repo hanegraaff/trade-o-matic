@@ -50,10 +50,10 @@ Raw Alpaca SIP 15-minute regular sessions, USD, long-only whole shares, next-ope
 
 **Interfaces** — Consume Simulation and its records. Return notebook SVGs from `show_prices(symbol, *, day)` and `show_equity()`. Keep the existing saved-history notebook.
 
-- [ ] Test published-only candles, overlapping markers, rejections, flat equity and two offline executions of the teaching cells with matching fills, trades and $97.90 net.
-- [ ] Run focused simulation and Docker tests and observe missing charts and image inputs.
-- [ ] Draw charts from visible records. Restore the research profile with read-only data and private notebooks. Ship a synthetic SQLite example isolated from saved history and document all six steps.
-- [ ] Run `TAPE_DECK_TEST_DOCKER=1 python3 -m unittest discover -s tests -v` from a clean build. Check private persistence, authentication, no credentials, no writes and identical results except run IDs. Commit integration and documentation.
+- [x] Test published-only candles, overlapping markers, rejections, flat equity and two offline executions of the teaching cells with matching fills, trades and $97.90 net.
+- [x] Run focused simulation and Docker tests and observe missing charts and image inputs.
+- [x] Draw charts from visible records. Restore the research profile with read-only data and private notebooks. Ship a synthetic SQLite example isolated from saved history and document all six steps.
+- [x] Run `TAPE_DECK_TEST_DOCKER=1 python3 -m unittest discover -s tests -v` from a clean build. Check private persistence, authentication, no credentials, no writes and identical results except run IDs. Commit integration and documentation.
 
 ## Review and delivery
 

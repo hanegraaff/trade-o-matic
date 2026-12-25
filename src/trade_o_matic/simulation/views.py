@@ -84,3 +84,27 @@ class Views:
             rows.append((day, point.equity - previous, point.equity, point.drawdown))
             previous = point.equity
         return self._table(rows, ["day", "daily_net", "equity", "drawdown"])
+
+    def show_prices(self, symbol, *, day):
+        """Chart a session using only published candles and actual fills until final."""
+        from datetime import date
+        from . import charts
+
+        self._check_symbol(symbol)
+        day = date.fromisoformat(day) if isinstance(day, str) else day
+        session = next((s for s in self._prices._sessions if s.date == day), None)
+        if session is None:
+            raise ValueError("Choose a session in the snapshot.")
+        bars = self._prices._bars[symbol, day]
+        if not self.complete:
+            bars = tuple(b for b in bars if self._step and b.available_at <= self._step.at)
+        fills = [f for f in self._account.fills if f.symbol == symbol and f.at.date() == day]
+        with localcontext(self._context):
+            return charts.prices(symbol, session, bars, fills, self.complete)
+
+    def show_equity(self):
+        """Chart observed equity and drawdown through the current step."""
+        from . import charts
+
+        with localcontext(self._context):
+            return charts.equity(self._initial_point, self._points, self.complete)
