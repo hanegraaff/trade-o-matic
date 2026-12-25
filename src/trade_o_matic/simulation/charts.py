@@ -46,9 +46,11 @@ def _scale(items, values, top, bottom, *, percent=False):
         """Convert to pixels only after computing the relative price."""
         return bottom - (bottom - top) * float((value - low) / (high - low))
 
+    tick = (high - low) / 2
+    places = max(2, -tick.adjusted() - (2 if percent else 0))
     for i in range(3):
-        value = low + (high - low) * i / 2
-        label = f"{value:.2%}" if percent else f"{value:,.2f}"
+        value = low + tick * i
+        label = f"{value:.{places}%}" if percent else f"{value:,.{places}f}"
         items.append(f'<path d="M95 {y(value)}H848" stroke="#d9e3ed"/>'
                      f'<text x="86" y="{y(value)+4}" text-anchor="end">{label}</text>')
     return y

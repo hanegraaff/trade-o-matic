@@ -240,3 +240,15 @@ class ReplayTests(SavedHistory):
         self.assertIn("888", chart)
         self.assertIn("Drawdown", sim.show_equity()._repr_svg_())
         self.assertTrue(sim.complete)
+
+    def test_small_drawdown_labels(self):
+        """Keep the half-basis-point grid line distinct from zero."""
+        self.save()
+        sim = Simulation(self.read(), cash=10000, cost_bps=10)
+        for step in sim.replay():
+            if step.time == time(9, 30):
+                sim.buy("XYZ", shares=10)
+            if step.time == time(9, 45):
+                break
+        chart = sim.show_equity()._repr_svg_()
+        self.assertIn("0.005%", chart)
