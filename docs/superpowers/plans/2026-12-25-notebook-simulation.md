@@ -39,10 +39,10 @@ Raw Alpaca SIP 15-minute regular sessions, USD, long-only whole shares, next-ope
 
 **Interfaces** — Consume Prices. Export `Simulation(prices, *, cash, cost_bps)`, replay steps, bound order methods, close, account accessors and all tabular show methods per spec.
 
-- [ ] Test visibility (1 then 2 bars), paused steps, 10:30 and 11:15 fills, stale and tied marks, flat and idle days, DST, early exits, cancellations, cash competition, invalid calls and isolated runs. Check $10,097.90, $88.89 realized and $49.45 unrealized, zero tiny proceeds, partial liquidation and exact allocation.
-- [ ] Run `python3 -m unittest discover -s tests -p test_simulation.py -v` and observe missing Simulation.
-- [ ] Implement single-use replay, ordered pending requests, immutable records and half-even fee allocation. Capture one equity point per step and derive detached tables with stable schemas and completion labels.
-- [ ] Repeat the focused command and full suite successfully. Commit replay, account, tables and tests.
+- [x] Test visibility (1 then 2 bars), paused steps, 10:30 and 11:15 fills, stale and tied marks, flat and idle days, DST, early exits, cancellations, cash competition, invalid calls and isolated runs. Check $10,097.90, $88.89 realized and $49.45 unrealized, zero tiny proceeds, partial liquidation and exact allocation.
+- [x] Run `python3 -m unittest discover -s tests -p test_simulation.py -v` and observe missing Simulation.
+- [x] Implement single-use replay, ordered pending requests, immutable records and half-even fee allocation. Capture one equity point per step and derive detached tables with stable schemas and completion labels.
+- [x] Repeat the focused command and full suite successfully. Commit replay, account, tables and tests.
 
 ### Task 3: Display and run the notebook
 
