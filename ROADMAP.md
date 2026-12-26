@@ -17,7 +17,7 @@
 | [7](#sprint-7) | Download Alpaca equity prices and use them in Jupyter | 6 | Merged · [PR #11 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/11) |
 | [8](#sprint-8) | Define the notebook trading API, portfolio accounting and acceptance examples | 7 | Merged · [Design and reporting guidance · PR #12](https://github.com/hanegraaff/trade-o-matic/pull/12) |
 | [9](#sprint-9) | Run the trading framework in Jupyter and inspect positions, trades and P&L | 8 | `codex/sprint-9-simulation` · [PR #13 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/13) · awaiting Mark’s review |
-| [10](#sprint-10) | Compare strategy performance and inspect any trade in Jupyter | 9 | `codex/notebook-reports` · stacked on PR #13 · awaiting review |
+| [10](#sprint-10) | Compare strategy performance and inspect any trade in Jupyter | 9 | `codex/notebook-reports` · [PR #14 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/14) · awaiting #13 and Mark’s review |
 
 Each sprint ships a usable change. Record its branch, blockers, review evidence and merged PR in the table as work progresses. Use a fixed clock, synthetic data and a recording provider stand-in. Count HTTP attempts separately from request windows, since one window can require multiple pages.
 
