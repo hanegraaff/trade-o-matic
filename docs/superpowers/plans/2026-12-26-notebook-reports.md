@@ -28,9 +28,9 @@ Use synthetic fixtures, the existing accounting model and visible notebook rules
 
 **Interfaces** — performance_report(sim, *, title, entry, size, exit) returns a detached display object with _repr_html_() and to_html().
 
-- [ ] Write synthetic reconciliation, timing, selection, accessibility and safety tests. Run python3 -m unittest discover -s tests -p test_reporting.py -v and observe the missing report.
-- [ ] Render net and gross series, rule text, a closed-match table and linked session charts. Use a single shared chart per symbol and session.
-- [ ] Run the focused tests and full suite. Verify the $97.90 example, half-cent and negative numbers, zero trades, partial and forced matches, script escaping and keyboard navigation. Commit the renderer and tests.
+- [x] Write synthetic reconciliation, timing, selection, accessibility and safety tests. Run python3 -m unittest discover -s tests -p test_reporting.py -v and observe the missing report.
+- [x] Render net and gross series, rule text, a closed-match table and linked session charts. Use a single shared chart per symbol and session.
+- [x] Run the focused tests and full suite. Verify the $97.90 example, half-cent and negative numbers, zero trades, partial and forced matches, script escaping and keyboard navigation. Commit the renderer and tests.
 
 ### Task 2: Standardize delivery in Jupyter
 
