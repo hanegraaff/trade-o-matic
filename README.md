@@ -81,9 +81,30 @@ docker compose --profile research cp jupyter:/opt/tape-deck/simulation.ipynb \
   "${TAPE_DECK_NOTEBOOK_DIR:-.private/tape-deck/notebooks}/simulation.ipynb"
 ```
 
-Open **simulation.ipynb** and run the cells in order. Read prices, evaluate the rule, buy, sell, show P&L and inspect the matched trade. At 10:15 New York time you know the bars ending at 09:45 and 10:00. The buy fills at 10:30 and the timed sale at 11:15. The two charges total $2.10, leaving $10,097.90. The second day is idle. Rerunning the trading cell creates a new account.
+Open **simulation.ipynb** and choose **Run → Run All Cells**. The first output shows net P&L and return for the whole run. The example buys ten shares at 10:30 New York time and sells them at 11:15. Two charges totaling $2.10 leave $97.90 net. The second session is idle.
 
-To use saved history, replace the example file override with a direct call such as `prices = read_prices(["AAPL"], start="2026-10-05", end="2026-10-06")` and change the rule and chart ticker to match. Each symbol needs every scheduled 15-minute raw SIP bar. Sessions include early closes. A corrected history can produce a different snapshot ID.
+For your own history, set `symbol` to a saved ticker in the price cell and enter inclusive dates. Leaving `symbol = None` selects the synthetic example. Each symbol needs every scheduled 15-minute raw SIP bar. A corrected history can produce a different snapshot ID.
+
+### Report a strategy in a notebook
+
+Every completed simulation can use the same report. Keep the rule in executable cells and describe its entry, sizing and exit alongside it. After the replay finishes, display the report directly or update the first cell as the teaching notebook does.
+
+```python
+from trade_o_matic.simulation.reporting import performance_report
+
+report = performance_report(
+    sim,
+    title="Morning momentum",
+    entry="At 10:15, buy if the second close exceeds the first.",
+    size="Request 10 shares when cash covers the cost.",
+    exit="Request a full sale at 11:00.",
+)
+display(report)
+```
+
+The solid line tracks equity less starting cash at every scheduled open. The dashed line adds back cumulative costs on those same fills. Select a trade with the mouse or use the arrow keys on its radio button. The chart shows the full session. Dashed B and S guides mark decisions, triangles mark fills and the lower line tracks shares held. Highlighted execution rows identify the pair that produced the selected match. Charges and net dollars in a row apply only to the matched shares.
+
+Use **Run All Cells** in JupyterLab to refresh interactive output from a saved notebook. The optional `report.to_html()` returns the same report as a self-contained HTML string. Keep saved results and exports private.
 
 - Keep the iterator from `clock = sim.replay()` to pause and resume. Exhaust it for final results or use `sim.close()` to cancel pending requests and keep partial results.
 - Orders use whole shares and fill in submission order at the next open. Buys need cash including costs. Sales release proceeds immediately and match the oldest shares first. Any remainder sells at the last scheduled open. The model assumes full liquidity and ignores settlement.

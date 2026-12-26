@@ -68,20 +68,20 @@ def _overview(sim, row, title):
         ("Max drawdown", f"{row.max_drawdown:.2%}", "From peak equity"),
         ("Matched trades", f"{row.matched_trades:,}", f"{row.fills:,} fills"),
     )
-    stats = "".join(f'<div><span>{label}</span><strong>{value}</strong><small>{detail}</small></div>'
+    stats = "".join(f'<div><span>{label}</span> <strong>{value}</strong> <small>{detail}</small></div>'
                     for label, value, detail in metrics)
     return summary, f"""
     <div class="meta">Historical simulation · {symbols} <span>{prices.start} – {prices.end}</span></div>
     <h2>{escape(title)}</h2>
     <div class="metrics"><div class="primary {_tone(row.net)}"><span>Net P&amp;L</span>
-      <strong>{_money(row.net, signed=True)}</strong><small>{row.net_return:+.2%} return</small>
+      <strong>{_money(row.net, signed=True)}</strong> <small>{row.net_return:+.2%} return</small>
     </div>{stats}</div>
     <div class="panel">
       <div class="heading"><h3>Cumulative P&amp;L</h3>
         <span class="key"><b>Net</b><i>Gross</i></span></div>
       {plots.performance(row.initial_cash, sim._points)}
-      <div class="bridge">Gross {_money(gross, signed=True)} &nbsp; − &nbsp;
-      Costs {_money(row.costs)} &nbsp; = &nbsp; <b>Net {_money(row.net, signed=True)}</b></div>
+      <div class="bridge">Gross <span>{_money(gross, signed=True)}</span> &nbsp; − &nbsp;
+      Costs <span>{_money(row.costs)}</span> &nbsp; = &nbsp; <b>Net {_money(row.net, signed=True)}</b></div>
     </div>"""
 
 
@@ -158,8 +158,8 @@ def _inspection(sim, trades):
         for fill_id in (trade.entry_fill_id, trade.exit_fill_id):
             styles.append(f'{selector} .leg{fill_id} {{background:#e8f4ef;color:#17364a}}')
         captions.append(f'<div class="match m{number}">Trade {number} · {trade.shares} shares · '
-                        f'Gross {_money(trade.gross, signed=True)} · Fees '
-                        f'{_money(trade.entry_cost + trade.exit_cost)} · '
+                        f'Gross <span>{_money(trade.gross, signed=True)}</span> · Fees '
+                        f'<span>{_money(trade.entry_cost + trade.exit_cost)}</span> · '
                         f'<b>Net {_money(trade.net, signed=True)}</b></div>')
     return f'<style>{"".join(styles)}</style><div class="panel">{"".join(captions + panels)}</div>'
 
@@ -198,5 +198,5 @@ def performance_report(sim, *, title: str, entry: str, size: str, exit: str) -> 
                         f'Snapshot {sim._prices.identity}<br>Model {row.model_version} · '
                         'USD · Totals use unrounded amounts.</details>')
         css = files(__package__).joinpath("style.css").read_text(encoding="utf-8")
-        html = f'<style>{css}</style><div id="{{{{report-id}}}}" class="tom-report">{"".join(sections)}</div>'
+        html = f'<style>{css}</style><div id="{{{{report-id}}}}" class="tom-report mathjax_ignore tex2jax_ignore">{"".join(sections)}</div>'
         return PerformanceReport(title, html, summary)

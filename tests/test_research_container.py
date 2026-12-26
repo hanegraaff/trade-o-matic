@@ -151,7 +151,7 @@ assert executed["cells"][-1]["outputs"][0]["text"] == ["104 saved bars match SQL
 import json
 import nbformat
 from hashlib import sha256
-from xml.etree import ElementTree
+from html.parser import HTMLParser
 from nbclient import NotebookClient
 from pathlib import Path
 
@@ -173,10 +173,21 @@ print(json.dumps([frame.drop(columns="run_id").to_csv(index=False)
 '''
 book.cells.append(nbformat.v4.new_code_cell(check))
 NotebookClient(book, kernel_name="python3", timeout=60).execute()
-charts = [o.data["image/svg+xml"] for c in book.cells for o in c.get("outputs", [])
-          if "image/svg+xml" in o.get("data", {})]
-markers = [node.attrib for svg in charts for node in ElementTree.fromstring(svg).iter()
-           if "data-fill-id" in node.attrib]
+class Markers(HTMLParser):
+    "Collect only actual execution markers embedded in notebook output."
+
+    def handle_starttag(self, tag, attrs):
+        "Keep each marker's time, price and identity."
+        values = dict(attrs)
+        if "data-fill-id" in values:
+            markers.append(values)
+
+outputs = [o for c in book.cells for o in c.get("outputs", [])]
+html = outputs[0].get("data", {}).get("text/html", "")
+assert "+$97.90" in html and "10:15" in html and "11:00" in html, "Missing performance report"
+assert 'data-shares="0,10,0"' in html and 'type="radio"' in html
+markers = []
+Markers().feed(html)
 assert [(m["data-fill-id"], m["data-price"], m["data-at"]) for m in markers] == [
     ("1", "100", "2026-10-05T14:30:00+00:00"),
     ("2", "110", "2026-10-05T15:15:00+00:00"),

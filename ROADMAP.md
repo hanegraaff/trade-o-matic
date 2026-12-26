@@ -1,8 +1,8 @@
 # trade-o-matic roadmap
 
-## Next milestone · Historical simulation in Jupyter
+## Next milestone · Comparable notebook results
 
-**Write a trading rule in Python and follow every simulated trade.** Sprint 8 defines the notebook API and portfolio model. Sprint 9 implements them using saved tape-deck prices, with no broker connection.
+**See the bottom line first and trace any trade.** Sprint 10 adds a shared performance report to the Sprint 9 simulator. The notebook is the primary research artifact.
 
 [Alpaca equity design and data contracts](docs/superpowers/specs/2026-12-17-alpaca-equity-history-design.md) · [Portfolio and current setup](README.md)
 
@@ -17,6 +17,7 @@
 | [7](#sprint-7) | Download Alpaca equity prices and use them in Jupyter | 6 | Merged · [PR #11 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/11) |
 | [8](#sprint-8) | Define the notebook trading API, portfolio accounting and acceptance examples | 7 | Merged · [Design and reporting guidance · PR #12](https://github.com/hanegraaff/trade-o-matic/pull/12) |
 | [9](#sprint-9) | Run the trading framework in Jupyter and inspect positions, trades and P&L | 8 | `codex/sprint-9-simulation` · [PR #13 and acceptance evidence](https://github.com/hanegraaff/trade-o-matic/pull/13) · awaiting Mark’s review |
+| [10](#sprint-10) | Compare strategy performance and inspect any trade in Jupyter | 9 | `codex/notebook-reports` · stacked on PR #13 · awaiting review |
 
 Each sprint ships a usable change. Record its branch, blockers, review evidence and merged PR in the table as work progresses. Use a fixed clock, synthetic data and a recording provider stand-in. Count HTTP attempts separately from request windows, since one window can require multiple pages.
 
@@ -171,6 +172,18 @@ Use a saved price history, express the rule in Python, call `buy()` and `sell()`
 | Buy 10 at $100 and sell at $110 with a 0.10% charge each way | $10,000 becomes $10,097.90. No shares remain. One trade reconciles with two fills. |
 | Sell part of a position built from multiple purchases | Match the oldest shares first. Reconcile remaining shares, fees, realized P&L and unrealized P&L with the design’s worked example. |
 | Build from a clean checkout and replay twice | The Jupyter build inputs are present. Both offline runs agree on trades and net P&L. Rejected orders leave cash and shares untouched. |
+
+## Sprint 10
+
+### Standardize performance reporting in the notebook
+
+[Design](docs/superpowers/specs/2026-12-26-notebook-reports-design.md) · [Plan](docs/superpowers/plans/2026-12-26-notebook-reports.md) · [Notebook instructions](README.md#report-a-strategy-in-a-notebook)
+
+| Test | Pass condition |
+| --- | --- |
+| Run the teaching example | First output shows +$97.90 and +0.98%, with $100 gross and $2.10 costs. Entry, size and exit are explicit. |
+| Select any matched trade | Show the right instrument and session with separate decisions, fills and shares held on the same clock. Count every fill once. |
+| Inspect an idle or losing run | Preserve zero and negative results. Reconcile totals with the simulator and keep the notebook usable offline. |
 
 ---
 

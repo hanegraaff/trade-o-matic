@@ -38,9 +38,9 @@ Use synthetic fixtures, the existing accounting model and visible notebook rules
 
 **Interfaces** — The teaching notebook uses Task 1 and the existing simulator. Keep the notebook primary and make HTML a portable companion.
 
-- [ ] Extend the offline integration test to inspect the report and both marker timestamps, and run it before changing the notebook. Expect the missing report.
-- [ ] Update the teaching notebook, build allowlist, study instructions and roadmap together. Keep example and saved data paths explicit.
-- [ ] Run TAPE_DECK_TEST_DOCKER=1 python3 -m unittest discover -s tests -v. Verify both kernel runs, inspect desktop and narrow presentations and commit. Record reviewer verdicts and checks in the PR.
+- [x] Extend the offline integration test to inspect the report and both marker timestamps, and run it before changing the notebook. Expect the missing report.
+- [x] Update the teaching notebook, build allowlist, study instructions and roadmap together. Keep example and saved data paths explicit.
+- [x] Run TAPE_DECK_TEST_DOCKER=1 python3 -m unittest discover -s tests -v. Verify both kernel runs, inspect desktop and narrow presentations and commit. Record reviewer verdicts and checks in the PR.
 
 ## Delivery
 

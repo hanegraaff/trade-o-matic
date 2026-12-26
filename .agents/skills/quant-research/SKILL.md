@@ -16,7 +16,7 @@ Choose the entry point from the request and investigation record. The coordinato
 
 ## Reports and notebooks
 
-For study output, follow [the reporting guide](references/reporting.md) and use [the house stylesheet](assets/report.css). A completed historical study delivers a linked, offline HTML report, a runnable step-by-step Jupyter notebook and trade records. Show executions directly on the instrument price chart. Label a proposal, coverage check or blocked run separately. Preserve source records, trial history and negative results when revising presentation.
+For study output, follow [the reporting guide](references/reporting.md) and use [the house stylesheet](assets/report.css). Lead every completed historical study with its runnable Jupyter notebook. Include the standard performance report at the top, preserve the decision code and link its trade records and offline HTML companion. Show executions directly on the instrument price chart. Label a proposal, coverage check or blocked run separately. Preserve source records, trial history and negative results when revising presentation.
 
 ## Charter and storage
 
