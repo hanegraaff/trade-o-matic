@@ -21,3 +21,4 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "trade_o_matic.market_data" = ["schema.sql"]
+"trade_o_matic.simulation.reporting" = ["style.css"]

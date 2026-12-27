@@ -26,3 +26,6 @@
 !apps/jupyter/example.py
 !apps/jupyter/getting_started.ipynb
 !apps/jupyter/simulation.ipynb
+!src/trade_o_matic/simulation/reporting/__init__.py
+!src/trade_o_matic/simulation/reporting/plots.py
+!src/trade_o_matic/simulation/reporting/style.css
