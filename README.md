@@ -62,23 +62,36 @@ Confirm your account permits consolidated SIP historical access and private rete
 
 SQLite lives in `.private/tape-deck/data/equity-history.sqlite3` and survives container recreation. Earlier databases remain in their original files. Set `TAPE_DECK_DATA_DIR` or `TAPE_DECK_TOKEN_FILE` to use other private paths. Set `TAPE_DECK_RATE_LIMIT` below 180 to reduce the per-minute request budget. The local calendar covers 1990–2050, while actual history depends on the ticker and Alpaca's data availability. The catalog records Alpaca SIP, raw adjustment and the interval.
 
-### Open the saved history in JupyterLab
+### Run a historical simulation in JupyterLab
 
-Commit `8c4972e` removed the Jupyter Dockerfile and starter notebook. [Sprint 9](ROADMAP.md#sprint-9) includes restoring clean builds. The steps below assume you already have the image.
-
-Create both private directories and start the optional research profile.
+The [teaching notebook](apps/jupyter/simulation.ipynb) uses two synthetic XYZ sessions included in the image. You can run it without Alpaca keys, downloads or a running tape-deck. Build the optional profile and keep your working copy private.
 
 ```sh
 mkdir -p .private/tape-deck/data .private/tape-deck/notebooks
 chmod 700 .private/tape-deck .private/tape-deck/data .private/tape-deck/notebooks
-touch .private/tape-deck/alpaca-token
-chmod 600 .private/tape-deck/alpaca-token
 export TAPE_DECK_UID="$(id -u)" TAPE_DECK_GID="$(id -g)"
-docker compose --profile research up --no-build --no-deps --detach jupyter
+docker compose --profile research up --build --no-deps --detach jupyter
 docker compose --profile research logs --follow jupyter
 ```
 
-When the generated token appears, press Ctrl+C to stop following the logs. The containers keep running. Open <http://127.0.0.1:8888> and enter the token. Keep the token private. Save a range in tape-deck, then copy the example notebook from the image into your notebook directory.
+When the generated token appears, press Ctrl+C to stop following the logs. The containers keep running. Open <http://127.0.0.1:8888> and enter the token. Keep the token private. Copy the example once. Use a fresh filename if you already have a notebook there.
+
+```sh
+docker compose --profile research cp jupyter:/opt/tape-deck/simulation.ipynb \
+  "${TAPE_DECK_NOTEBOOK_DIR:-.private/tape-deck/notebooks}/simulation.ipynb"
+```
+
+Open **simulation.ipynb** and run the cells in order. Read prices, evaluate the rule, buy, sell, show P&L and inspect the matched trade. At 10:15 New York time you know the bars ending at 09:45 and 10:00. The buy fills at 10:30 and the timed sale at 11:15. The two charges total $2.10, leaving $10,097.90. The second day is idle. Rerunning the trading cell creates a new account.
+
+To use saved history, replace the example file override with a direct call such as `prices = read_prices(["AAPL"], start="2026-10-05", end="2026-10-06")` and change the rule and chart ticker to match. Each symbol needs every scheduled 15-minute raw SIP bar. Sessions include early closes. A corrected history can produce a different snapshot ID.
+
+- Keep the iterator from `clock = sim.replay()` to pause and resume. Exhaust it for final results or use `sim.close()` to cancel pending requests and keep partial results.
+- Orders use whole shares and fill in submission order at the next open. Buys need cash including costs. Sales release proceeds immediately and match the oldest shares first. Any remainder sells at the last scheduled open. The model assumes full liquidity and ignores settlement.
+- Inspect `show_orders()` for rejected requests and `show_fills()` for executions. Table methods return independent pandas DataFrames with run metadata in `.attrs`. Use `.to_csv(index=False)` for private exports. Net return and drawdown are fractions. Charts display inline without a remote service.
+
+### Compare saved prices with SQL
+
+Save a range in tape-deck, then copy the [reader notebook](apps/jupyter/getting_started.ipynb).
 
 ```sh
 docker compose --profile research cp jupyter:/opt/tape-deck/getting_started.ipynb \

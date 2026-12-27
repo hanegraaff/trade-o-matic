@@ -131,6 +131,8 @@ executed = json.loads(Path("/tmp/executed.ipynb").read_text())
 assert executed["cells"][-1]["outputs"][0]["text"] == ["104 saved bars match SQL.\\n"]
 """
         run("exec", "-T", "jupyter", "python", "-c", validation)
+        image = run("images", "-q", "jupyter", capture=True).strip()
+        self._exercise_simulation(image)
         private = (notebooks / "private.ipynb").read_bytes()
 
         run("up", "--detach", "--force-recreate")
@@ -142,6 +144,49 @@ assert executed["cells"][-1]["outputs"][0]["text"] == ["104 saved bars match SQL
         self.assertEqual((notebooks / "private.ipynb").read_bytes(), private)
         self.assertEqual(self._prices(), saved)
         self.assertEqual(len(self._recorded()), 2)
+
+    def _exercise_simulation(self, image):
+        """Execute the clean teaching example twice in isolated offline kernels."""
+        script = r"""
+import json
+import nbformat
+from hashlib import sha256
+from xml.etree import ElementTree
+from nbclient import NotebookClient
+from pathlib import Path
+
+source = Path("/opt/tape-deck/simulation.ipynb")
+database = source.with_name("example.sqlite3")
+before = sha256(database.read_bytes()).digest()
+book = nbformat.read(source, as_version=4)
+check = '''
+from pathlib import Path
+import json
+import os
+assert not any(k.startswith("APCA_") for k in os.environ)
+assert not Path("/run/secrets/alpaca_token").exists()
+assert sim.complete and str(sim.cash) == "10097.90"
+assert sim.show_fills().time.astype(str).tolist() == ["10:30:00", "11:15:00"]
+assert sim.show_trades().net.astype(str).tolist() == ["97.90"]
+print(json.dumps([frame.drop(columns="run_id").to_csv(index=False)
+                  for frame in (sim.show_fills(), sim.show_trades(), sim.show_pnl())]))
+'''
+book.cells.append(nbformat.v4.new_code_cell(check))
+NotebookClient(book, kernel_name="python3", timeout=60).execute()
+charts = [o.data["image/svg+xml"] for c in book.cells for o in c.get("outputs", [])
+          if "image/svg+xml" in o.get("data", {})]
+markers = [node.attrib for svg in charts for node in ElementTree.fromstring(svg).iter()
+           if "data-fill-id" in node.attrib]
+assert [(m["data-fill-id"], m["data-price"], m["data-at"]) for m in markers] == [
+    ("1", "100", "2026-10-05T14:30:00+00:00"),
+    ("2", "110", "2026-10-05T15:15:00+00:00"),
+]
+assert before == sha256(database.read_bytes()).digest()
+print(book.cells[-1].outputs[0].text)
+"""
+        command = ["docker", "run", "--rm", "--network", "none", image, "python", "-c", script]
+        results = [subprocess.check_output(command, text=True, timeout=120) for _ in range(2)]
+        self.assertEqual(json.loads(results[0]), json.loads(results[1]))
 
     def _assert_login_required(self, endpoint):
         """Wait for the API and require authentication for notebook contents."""

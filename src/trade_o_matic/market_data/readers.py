@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from contextlib import closing
+from contextlib import closing, nullcontext
 from datetime import date
 import os
 from pathlib import Path
@@ -33,8 +33,16 @@ def read_daily_coverage(symbol: str, start: str, end: str) -> DataFrame:
     return _read("daily_coverage", "session_date", symbol, start, end)
 
 
-def _read(relation: str, order: str, symbol: str, start: str, end: str) -> DataFrame:
+def database_path() -> Path:
+    """Return the configured local history path without opening it."""
+    return Path(os.environ.get("TAPE_DECK_DATABASE", f"/data/{DATABASE_NAME}"))
+
+
+def _read(relation: str, order: str, symbol: str, start: str, end: str,
+          *, connection: sqlite3.Connection | None = None) -> DataFrame:
     """Read a fixed public relation from the configured database without writing.
+
+    Use an existing read transaction when several queries must agree.
 
     Reject invalid or reversed dates. Propagate SQLite errors such as an
     unavailable database. Empty results retain the relation's columns.
@@ -45,10 +53,13 @@ def _read(relation: str, order: str, symbol: str, start: str, end: str) -> DataF
     if (first.isoformat(), last.isoformat()) != (start, end) or first > last:
         raise ValueError("Use ascending session dates in YYYY-MM-DD format.")
 
-    path = Path(os.environ.get("TAPE_DECK_DATABASE", f"/data/{DATABASE_NAME}"))
-    uri = path.resolve().as_uri() + "?mode=ro"
+    if connection is None:
+        uri = database_path().resolve().as_uri() + "?mode=ro"
+        context = closing(sqlite3.connect(uri, uri=True))
+    else:
+        context = nullcontext(connection)
     sql = f"SELECT * FROM {relation} WHERE symbol = ? AND session_date BETWEEN ? AND ? ORDER BY {order}"
-    with closing(sqlite3.connect(uri, uri=True)) as db:
+    with context as db:
         with closing(db.execute(sql, (symbol.strip().upper(), start, end))) as cursor:
             columns = [field[0] for field in cursor.description]
             rows = cursor.fetchall()

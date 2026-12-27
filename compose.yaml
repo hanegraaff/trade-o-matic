@@ -24,7 +24,7 @@ services:
     profiles: [research]
     build:
       context: .
-      dockerfile: research/Dockerfile
+      dockerfile: apps/jupyter/Dockerfile
     init: true
     user: "${TAPE_DECK_UID:-1000}:${TAPE_DECK_GID:-1000}"
     ports:
