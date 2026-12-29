@@ -2,7 +2,7 @@
 
 **Design for discussion** · [Roadmap](../../../ROADMAP.md) · [Clickable mockup](dot-research-preview.html)
 
-Mark gives Dot a research objective. Dot invents rules, tests them against saved history and explains what survived. Mark gets a private, runnable notebook for each promising result and the evidence behind discarded ideas.
+Mark gives Dot a research objective. Dot chooses ideas and asks Codex agents to invent indicators, write original Python strategies and build runnable Jupyter notebooks. Dot decides what to refine or abandon and asks an independent researcher to challenge promising results.
 
 **Decided** — AWS, all infrastructure in CDK or CloudFormation, design review first, then a deployed hello world. Research opens in the Inbox with decisions and notebooks first. Dot directs the research. Mark confirms individual launches when required. The details below are proposed.
 
@@ -22,6 +22,9 @@ Before settling the UI, walk through an empty inbox, a data gap, a failed job an
 flowchart LR
   M[Mark · Research UI] -->|HTTPS| G[API Gateway]
   D[Dot] -->|MCP over HTTPS| G
+  D -->|Research assignment| C[Codex agents]
+  C -->|Versioned strategy and notebook| P[Private project files]
+  P -->|Exact version for this trial| F
   G --> U[UI and API Lambda]
   G --> A[MCP adapter Lambda]
   U --> R[Shared research logic]
@@ -42,6 +45,8 @@ flowchart LR
 
 **State** needs coordinated writes. Use a [DynamoDB transaction](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transactions.html) for charter version, budget reservation, trial and request key. Save immutable notebooks, trade files, HTML and run manifests in S3. Reconcile stranded reservations against workflow history before retry. Keep costs and failures in the journal.
 
+**Original Python** runs only in an isolated research job. Codex saves the strategy and notebook together in private storage. Dot submits their version ID. The service checks that it belongs to the approved study and records the exact files, inputs and limits before launch. Test the handoff with a synthetic strategy. If delegation or isolation is unavailable, show the blocker and stop.
+
 ## MCP v1
 
 Use [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports) at `/mcp` with short JSON responses. Test the protocol version supported by the actual client. Publish typed tool schemas with examples and bounds before implementation.
@@ -50,13 +55,13 @@ Use [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/b
 | --- | --- | --- |
 | `list_datasets`, `get_coverage` | Objective, optional snapshot and range → permitted versions, dates and gaps | data.read |
 | `get_history` | Objective, cursor → charter, allowance, prior rules, outcomes and next cursor | research.read |
-| `propose_trial` | Charter revision, snapshot, hypothesis, falsifier, rule and parent → immutable proposal ID and estimate | research.propose |
+| `propose_trial` | Charter revision, snapshot, hypothesis, falsifier, strategy and notebook version ID, parent → immutable proposal ID and estimate | research.propose |
 | `run_backtest` | Proposal ID → job ID and state, or confirmation needed | research.run |
 | `get_run`, `compare_runs` | Job ID or compatible IDs → state, net metrics, benchmark, folds and private study references | research.read |
 | `record_decision` | Trial, reason and action → append a refinement, stop or freeze request | research.propose |
 | `submit_candidate` | Frozen ID and rationale → independent review ID | research.submit |
 
-Every write includes a request key. Same key and payload returns the original result. Changed payload conflicts. Check the actor, objective, current charter, rights and limits on every call. Reject stale scope, unavailable data and exhausted budgets with a reason. Use opaque references and paged summaries. No raw SQL, arbitrary Python, order, deployment, approval or holdout tools.
+Every write includes a request key. Same key and payload returns the original result. Changed payload conflicts. Check the actor, objective, current charter, rights and limits on every call. Reject stale scope, unavailable data and exhausted budgets with a reason. Use opaque references and paged summaries. MCP exposes no interactive Python, raw SQL, order, deployment, approval or holdout tools.
 
 **Identity.** Test Cognito against [MCP authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) early. Check discovery, client registration, code flow with PKCE, [resource binding](https://docs.aws.amazon.com/cognito/latest/developerguide/authorization-endpoint.html), refresh and revoked access. Validate access token signature, issuer, audience, client, expiry and scopes. Give the human UI a separate client. Use least-privilege IAM roles inside AWS. Keep OAuth tokens out of jobs and logs.
 
@@ -64,8 +69,8 @@ Every write includes a request key. Same key and payload returns the original re
 
 ## Dot’s instructions
 
-1. Read the [charter and trial index](../../../.agents/skills/quant-research/templates/charter.md). Mark must approve the objective, permissible rule families, dates, benchmark, costs, falsifier, promotion criteria and separate exploration and validation limits. Stop on missing approval or data.
-2. Invent an explanation and a testable rule. Compose allowed indicators, entry conditions, sizing and exits into a versioned rule. Record its precise definition before testing. Skip known duplicates. A new primitive needs review. Generate visible notebook decision code from the same rule.
+1. Read the [charter and trial index](../../../.agents/skills/quant-research/templates/charter.md). Mark must approve the objective, scope, dates, benchmark, costs, what would disprove the idea, success criteria and separate exploration and validation limits. Stop on missing approval or data.
+2. Explain why an idea might work and check for past attempts. Ask Codex to write and test the Python, including any new indicators. Record the exact entry, sizing and exit rules before the run. Show the same decision code in the notebook.
 3. Reserve a trial before launch. Use a pinned image, clean kernel, restricted network, scoped input and output, CPU, memory and time limits. No broker or provider credentials. Record actual usage on every exit. Exact repeats consume compute. Count every distinct variant, including failures.
 4. Compare net results with the benchmark and simple alternative on chronological folds. Check drawdown, uncertainty across trials, costs, liquidity, parameter sensitivity and regimes. Refine only for a stated reason within scope. Drop falsified ideas. Pause on missing evidence, changes to scope or exhausted allowance.
 5. Freeze code, rule, parameters, protocol and data. Queue the complete trial history for a fresh independent validator with separate access to the reserved period. Mark the revision “awaiting review” until the [verdict and limitations](../../../.agents/skills/quant-research/SKILL.md) arrive. Treat used confirmation data as spent. Flag only supported revisions as promising. Mark alone decides on a separate engineering plan.

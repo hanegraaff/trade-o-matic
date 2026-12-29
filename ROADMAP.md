@@ -24,19 +24,40 @@ Start with **Sprint 11**. All rows are proposals. Each builds on the previous ro
 
 **Mark’s fallback.** Dot stays in charge. If the client needs confirmation, Mark reviews the exact proposal and confirms that launch once. Test the assisted path too. If Dot cannot connect at all, record the integration blocker. Never report assisted runs as unattended.
 
-### 3 · Deliver the research workflow
+### 3 · Give Dot a research team
 
-| Sprint | What Mark can do | Acceptance |
-| --- | --- | --- |
-| 15 · History | Select a saved range and see exactly which snapshot AWS can use. | Export synthetic history to private S3. Compare local and DuckDB reads, including decimals, publication times, a short day and a gap. A correction creates a new version. |
-| 16 · Charter and journal | Approve scope and limits, pause new work and see every attempt. | The UI and MCP read the same history. Two simultaneous requests cannot spend the last slot twice. Reject unapproved, paused and over-budget work. Recover interrupted reservations. |
-| 17 · First replay | Submit a backtest, leave the page and return to its result. | An on-demand Fargate job reproduces the [teaching run](#sprint-9) including both fills, $2.10 costs and $97.90 net. Cancel and time out a job, reconcile usage and verify isolation. |
-| 18 · Notebook | Rerun a study and trace any trade back to its inputs. | From a clean kernel, reconcile fills and net results with the private notebook, HTML and CSV. Show the benchmark, walk-forward results and cost stress. Preserve idle and losing runs. |
-| 19 · Discovery | Give Dot an objective and see why it tried, refined or dropped each idea. | Demonstrate distinct original rules, a rejected duplicate, a failed attempt and a restart. Stop at the limit. With confirmation data sealed, freeze a qualifying revision or report no candidate. |
-| 20 · Independent review | Inspect a nomination with its notebook, trial history and verdict. | A fresh validator reproduces the frozen version. Deny researcher access to reserved data. A changed version cannot reuse a spent holdout. Only Mark can request a separate engineering plan. |
-| 21 · Weekly operation | Read a private weekly digest, follow a promising result and stop all work. | Run a cycle on exported data with the laptop offline. Deliver a brief even for a missed session, pending review or no candidate. Verify spend accounting, emergency stop and recovery from the README. |
+Imagine giving Dot this assignment.
 
-**Release check.** Use fixtures throughout. Before real research, close the [provider check](#sprint-7), verify cloud retention and permitted sharing, then run one approved, bounded objective on authorized history. Report synthetic, assisted and unattended results separately. Profitability is never a shipping criterion.
+> Find an intraday strategy that beats buy-and-hold after costs. Try up to 50 ideas and spend at most $20 on computing. Show me what you learned, even if nothing works.
+
+**You approve the plan and budget. Dot directs the research.** Codex agents invent indicators, write original Python strategies and build Jupyter notebooks. AWS runs the experiments. A separate researcher challenges the most promising results.
+
+| Sprint | What you can do |
+| --- | --- |
+| **15 · Choose the history** | Pick the stocks and dates Dot can study. See any gaps before you send a private copy to AWS. You can keep using tape-deck offline. |
+| **16 · Give Dot a mission** | Agree on what counts as success, how many ideas to try and how much to spend. Open the journal to see every attempt, what it cost and what’s left. Pause new work at any time. |
+| **17 · Run a backtest in AWS** | Start the teaching example and close your laptop. When you return, check the purchase and sale on the chart and verify the same $97.90 in simulated profit after fees. |
+| **18 · Open the notebook** | See how the strategy compared with buying and holding, how much you paid in fees and where it lost money. Pick any trade to inspect the code behind it, then rerun the study yourself. |
+| **19 · Let Dot lead the search** | Dot comes up with an idea, asks Codex to write it in Python and studies the results. It can refine the strategy or drop it and try another. Follow its reasoning in the journal and confirm individual launches in your Inbox when needed. |
+| **20 · Get a second opinion** | A researcher who didn’t develop the strategy reruns the exact code and tests it on dates the team never saw. Open the notebook and read what held up, what failed and what’s still uncertain. |
+| **21 · Get the weekly brief** | See what Dot tried, dropped and spent while you were away. Open promising notebooks from your Inbox or see why nothing qualified. You can stop all work, including experiments already running. |
+
+<details>
+<summary>How we’ll verify each sprint</summary>
+
+| Sprint | Acceptance |
+| --- | --- |
+| 15 | Export synthetic history to private S3. Compare local and DuckDB reads, including decimals, publication times, a short day and a gap. A correction creates a new version. |
+| 16 | The UI and MCP show the same history. Two requests cannot spend the last slot twice. Reject unapproved, paused and over-budget work. Recover interrupted reservations. |
+| 17 | An isolated Fargate job reproduces the [teaching run](#sprint-9) with one purchase, one sale, $2.10 in costs and $97.90 net. Cancel and time out jobs and reconcile usage. |
+| 18 | Rerun in a clean kernel. Match the notebook, HTML and CSV to the original fills and totals. Compare successive test periods and higher costs. Preserve idle and losing runs. |
+| 19 | Demonstrate Dot delegating an original indicator and strategy to Codex. Run the saved Python version in isolation. Show a refinement, an abandoned idea, a rejected duplicate, a failure and a restart. Stop at the limit. Freeze a qualifying version or report no candidate. |
+| 20 | Only the independent reviewer can access reserved dates. A revised strategy needs fresh data. Record the verdict and limits. Only Mark can request a separate engineering plan. |
+| 21 | Run a cycle with the laptop offline. Deliver a brief even for a missed session, pending review or no candidate. Verify spending, emergency stop and recovery from the README. |
+
+**Release check.** Use synthetic examples throughout development. Before real research, close the [provider check](#sprint-7), verify cloud storage and sharing rights, then run one approved study within budget. Distinguish assisted and unattended runs. A well-documented negative result counts as success.
+
+</details>
 
 ## Completed milestone · Comparable notebook results
 
