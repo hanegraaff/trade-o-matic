@@ -55,7 +55,7 @@ Imagine giving Dot this assignment.
 | 20 | Only the independent reviewer can access reserved dates. A revised strategy needs fresh data. Record the verdict and limits. Only Mark can request a separate engineering plan. |
 | 21 | Run a cycle with the laptop offline. Deliver a brief even for a missed session, pending review or no candidate. Verify spending, emergency stop and recovery from the README. |
 
-**Release check.** Use synthetic examples throughout development. Before real research, close the [provider check](#sprint-7), verify cloud storage and sharing rights, then run one approved study within budget. Distinguish assisted and unattended runs. A well-documented negative result counts as success.
+**Release check.** Label synthetic examples separately from results on real market data. Before real research, close the [provider check](#sprint-7), verify cloud storage and sharing rights, then run one approved study within budget. Say which runs needed your help and which ran unattended. A well-documented negative result counts as success.
 
 </details>
 
