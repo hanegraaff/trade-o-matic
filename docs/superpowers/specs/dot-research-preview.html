@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Research · trade-o-matic design preview</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#18332e;--green:#10694f;--quiet:#526960;--line:#d4dfd8;--mint:#e5f3eb;--amber:#84510f}
+body{margin:0;background:#f4f5f1;color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+header{color:white;background:#142f2a}
+.wrap{width:min(1120px,92%);margin:auto}
+.row,.bar,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bar{justify-content:space-between}
+header .bar{min-height:66px;padding:10px 0}
+.logo{font-size:20px;font-weight:710;letter-spacing:-.5px}
+header .hint{color:#b9dace;font-size:13px}
+button{font:inherit;font-weight:610;font-size:14px;color:var(--green);background:white;border:1px solid #adc3ba;border-radius:7px;padding:10px 16px;cursor:pointer}
+button:hover{background:#eef7f1;border-color:var(--green)}
+button:focus-visible,summary:focus-visible{outline:3px solid #4083ce;outline-offset:3px}
+button.primary{background:var(--green);color:white;border-color:transparent}
+button.primary:hover{background:#094936}
+button:disabled{opacity:.55;cursor:not-allowed}
+button.link{padding:4px 0;background:none;border:none;text-decoration:underline;text-underline-offset:4px}
+header button.link{color:white;font-size:13px}
+h1,h2,h3,p{margin:0}
+h1{font-size:34px;letter-spacing:-1.1px}
+h2{font-size:22px;letter-spacing:-.55px;line-height:1.25}
+h3{font-size:16px;letter-spacing:-.2px}
+p{color:var(--quiet);max-width:64ch}
+main{padding:32px 0}
+nav{gap:27px;border-bottom:1px solid #c6d4cc;margin:12px 0 24px}
+nav button{border:0;color:var(--quiet);background:none;border-radius:0;padding:12px 1px;border-bottom:3px solid transparent}
+nav [aria-pressed=true]{color:var(--green);border-color:var(--green)}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(292px,1fr);gap:22px;align-items:start}
+section,aside,dialog{padding:24px;border:1px solid var(--line);background:white;border-radius:13px}
+.stack{display:grid;gap:18px}
+section>*,aside>*,dialog>*{margin-bottom:14px}
+section>:last-child,aside>:last-child,dialog>:last-child{margin-bottom:0}
+.eyebrow{font-size:12px;letter-spacing:1.3px;font-weight:710;text-transform:uppercase;color:var(--green)}
+small,.note{font-size:13px;color:var(--quiet)}
+.badge{display:inline-block;font-size:12px;padding:4px 10px;border-radius:6px;font-weight:650;color:var(--green);background:var(--mint)}
+.wait{background:#fff0d5;color:var(--amber)}
+.neutral{background:#f0f3f2;color:#51675d}
+hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+.stat{font-variant-numeric:tabular-nums;font-size:29px;letter-spacing:-.8px;font-weight:650;color:var(--green)}
+.chart{width:min(280px,49%);height:auto}
+.ruler{display:flex;gap:5px;margin:8px 0}
+.ruler i{flex:1;border-radius:2px;background:#e0e8e3;height:8px}
+.ruler i.used{background:#33916f}
+.box{background:#f5f8f6;border:1px solid #dfebe3;border-radius:8px;padding:15px}
+dl{margin:0 0 18px;display:grid;grid-template-columns:auto 1fr;gap:10px 20px;font-size:14px}
+dt{color:var(--quiet)}
+dd{margin:0;font-weight:580;text-align:right}
+details{border-top:1px solid var(--line);padding-top:14px}
+summary{cursor:pointer;font-weight:600}
+details p,details button{margin-top:10px}
+dialog{width:min(550px,94%);max-height:90dvh;color:var(--ink);box-shadow:0 18px 55px #05171335}
+dialog::backdrop{background:#0e231e70}
+footer{font-size:13px;color:var(--quiet);margin-top:22px}
+[hidden]{display:none!important}
+@media(max-width:820px){.grid{grid-template-columns:1fr}aside{grid-row:auto}main{padding:20px 0}}
+@media(max-width:520px){section,aside,dialog{padding:17px}h1{font-size:28px}h2{font-size:20px}nav{gap:16px}.chart{width:100%}.stat{font-size:25px}.logo{font-size:18px}header .bar{gap:5px}dl{gap:8px}.wrap{width:92%}}
+</style>
+<header>
+  <div class="wrap bar">
+    <div class="row logo">
+      <svg width="27" height="26" stroke="#a7dbc5" stroke-width="4" stroke-linecap="round" aria-hidden="true">
+        <path d="M3 14v9 M10 8v13 M17 5v12 M24 3v10"/>
+      </svg>trade-o-matic
+    </div>
+    <div class="row hint">Synthetic preview <button class="link" onclick="location.reload()">Reset</button></div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="bar">
+    <h1>Research</h1>
+    <button id="pause" onclick="paused=!paused; render()">Pause research</button>
+  </div>
+  <nav aria-label="Research views">
+    <button aria-pressed="true" onclick="showView(0)">Inbox</button>
+    <button aria-pressed="false" onclick="showView(1)">Journal</button>
+    <button aria-pressed="false" onclick="showView(2)">Weekly brief</button>
+  </nav>
+  <div class="grid">
+    <div class="stack" id="inbox">
+      <section>
+        <div class="bar">
+          <span class="eyebrow">Dot’s next experiment</span>
+          <span class="badge wait" id="state">Confirmation needed</span>
+        </div>
+        <h2>Would a later exit cover trading costs?</h2>
+        <p>Trial 03 lost its small gain to fees. Dot wants to hold for another 15 minutes and keep the entry, size and costs unchanged.</p>
+        <div class="box bar">
+          <div>
+            <h3>Trial 04 · Sell decision at 11:15 ET</h3>
+            <small>XYZ · 15-minute bars · 10 min maximum</small>
+          </div>
+          <button id="review" class="primary" onclick="openReview()">Review launch →</button>
+        </div>
+        <p class="note" id="feedback" role="status">Dot needs your confirmation for this launch only.</p>
+      </section>
+      <section>
+        <div class="bar"><span class="eyebrow">Notebook to review</span><span class="badge neutral">Teaching example</span></div>
+        <h2>Morning momentum</h2>
+        <p>One trade on October 5 and no trades on October 6. The gain comes from a single morning. Independent review is pending.</p>
+        <div class="bar">
+          <div>
+            <small>Net P&amp;L</small>
+            <div class="stat">+$97.90</div>
+            <small>+0.98% &nbsp; · &nbsp; $2.10 in costs</small>
+          </div>
+          <svg viewBox="0 0 280 94" role="img" aria-label="Synthetic net P&amp;L at 15-minute opens from 10:15 to 11:30 Eastern. Zero, minus one, 49, 69, 97.90, 97.90 dollars." class="chart">
+            <defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#63b594" stop-opacity=".32"/><stop offset="1" stop-color="#63b594" stop-opacity=".04"/></linearGradient></defs>
+            <path d="M7 65H271 M7 11H271" stroke="#d9e2dc" stroke-dasharray="4 4"/>
+            <path d="M7 65L59 65.54 111 38.54 163 27.74 215 12.13 267 12.13 V66H7Z" fill="url(#fade)"/>
+            <path d="M7 65L59 65.54 111 38.54 163 27.74 215 12.13 267 12.13" fill="none" stroke="#10694f" stroke-width="2.5"/>
+            <circle cx="267" cy="12.13" r="4" fill="#10694f"/>
+            <g fill="#526960" font-size="11"><text x="6" y="86">10:15</text><text x="267" y="86" text-anchor="end">11:30 ET</text></g>
+          </svg>
+        </div>
+        <button onclick="openBook()">Preview notebook ↗</button>
+      </section>
+    </div>
+    <section id="journal" hidden>
+      <div class="bar"><h2>Experiment journal</h2><small>Newest first</small></div>
+      <p>Every attempt stays in the record. Open a trial to see Dot’s reasoning.</p>
+      <details open>
+        <summary>04 · Later exit &nbsp; <span class="badge wait" id="journalState">Confirmation needed</span></summary>
+        <p>Keep the same entry as trial 03. Test whether holding 15 minutes longer covers both charges.</p>
+        <button class="link" onclick="showView(0)">See proposal in inbox →</button>
+      </details>
+      <details open>
+        <summary>03 · Short hold &nbsp; <span class="badge">Refine</span></summary>
+        <p>Gross gain of $1.20 less $2.00 in fees left a loss of $0.80. Test one change to the exit time.</p>
+      </details>
+      <details>
+        <summary>02 · Higher threshold &nbsp; <span class="badge neutral">Dropped</span></summary>
+        <p>No entries in any development window. This rule cannot meet the charter’s minimum trade count. Dot recorded the result and stopped testing this branch.</p>
+      </details>
+      <details>
+        <summary>01 · First threshold &nbsp; <span class="badge wait">Failed</span></summary>
+        <p>The worker reached its time limit. Ten minutes were charged. No performance result was recorded.</p>
+      </details>
+      <details>
+        <summary>Earlier study · Morning momentum</summary>
+        <p>Separate teaching example. The current experiment budget excludes this study.</p>
+        <button onclick="openBook()">Preview notebook ↗</button>
+      </details>
+    </section>
+    <section id="brief" hidden>
+      <div class="bar"><span class="eyebrow">Last completed week</span><span class="badge neutral">No candidate</span></div>
+      <h2>Fees erased the only gain</h2>
+      <p>Dot tried three rules. One timed out, one made no trades and one lost $0.80 after costs. No rule qualified for independent review.</p>
+      <hr>
+      <dl>
+        <dt>Variants tried</dt><dd>3 of 6</dd>
+        <dt>Worker time</dt><dd>14 of 60 min</dd>
+        <dt>Confirmation data</dt><dd>Sealed</dd>
+      </dl>
+      <div class="box"><h3>Next question</h3><p>Does a longer hold help? Dot proposed changing only the exit time in trial 03.</p></div>
+      <button onclick="showView(1)">Read the journal →</button>
+    </section>
+    <aside>
+      <div class="bar"><span class="eyebrow">Current objective</span><span class="badge" id="activity">Active</span></div>
+      <h2>Find a morning rule that beats cash after fees</h2>
+      <p class="note">XYZ · Synthetic history · 15 min</p>
+      <hr>
+      <div class="bar"><h3>Exploration</h3><small id="count">3 of 6 variants</small></div>
+      <div class="ruler" aria-hidden="true"><i class="used"></i><i class="used"></i><i class="used"></i><i id="four"></i><i></i><i></i></div>
+      <dl>
+        <dt>Time used</dt><dd>14 of 60 min</dd>
+        <dt>Reserved</dt><dd id="reserved">0 min</dd>
+        <dt>Validation</dt><dd>20 min separate</dd>
+      </dl>
+      <details>
+        <summary>View charter limits</summary>
+        <p class="note">Simulated trades only. Vary the threshold and exit time. Use ten shares with a 0.10% charge each way. Compare with cash and a fixed exit across three development windows.</p>
+        <p class="note">Require at least five trades per window and a positive net advantage in all three. Stop after six variants or 60 worker minutes. The validator alone can open reserved data.</p>
+      </details>
+      <hr>
+      <button class="link" onclick="showView(1);document.querySelectorAll('#journal details')[2].open=true">Why Dot dropped trial 02 →</button>
+    </aside>
+  </div>
+  <footer>Design preview · All data and actions are simulated. No jobs, charges or saved changes.</footer>
+</main>
+<dialog id="launch" aria-labelledby="launchTitle">
+  <div class="bar"><span class="eyebrow">Proposal 04 · Revision 1</span><button class="link" onclick="this.closest('dialog').close()">Close</button></div>
+  <h2 id="launchTitle">Confirm one simulated run</h2>
+  <p>Buy ten shares at the next open if the second published close exceeds the first. Move the sell decision from 11:00 to 11:15 ET. Earliest exit fill is 11:30.</p>
+  <dl>
+    <dt>Charter</dt><dd>Morning rules · v1</dd>
+    <dt>Input</dt><dd>XYZ · demo-03 · development</dd>
+    <dt>Costs</dt><dd>0.10% each way</dd>
+    <dt>Reservation</dt><dd>1 variant · up to 10 min</dd>
+    <dt>Simulated spend</dt><dd>$0.00</dd>
+  </dl>
+  <p class="note">This leaves two variants and at least 36 minutes for exploration. Validation stays separate.</p>
+  <div class="row"><button class="primary" onclick="confirmRun()">Confirm trial 04</button><button onclick="this.closest('dialog').close()">Decide later</button></div>
+</dialog>
+<dialog id="notebook" aria-labelledby="bookTitle">
+  <div class="bar"><span class="eyebrow">Notebook preview</span><button class="link" onclick="this.closest('dialog').close()">Close</button></div>
+  <h2 id="bookTitle">Morning momentum · XYZ</h2>
+  <div class="stat">+$97.90 &nbsp; <small>+0.98% net</small></div>
+  <p>October 5–6, 2026 · Teaching example only. A $10,000 account ended with $10,097.90. Both charges are included.</p>
+  <div class="box">
+    <h3>October 5 · New York time</h3>
+    <p>At 10:15, both opening bars had been published. The second close was $100, up from $99. The buy filled at 10:30. The 11:00 exit decision filled at 11:15.</p>
+  </div>
+  <dl>
+    <dt>10:30 · Buy</dt><dd>10 × $100 · $1.00 fee</dd>
+    <dt>11:15 · Sell</dt><dd>10 × $110 · $1.10 fee</dd>
+    <dt>Gross less fees</dt><dd>$100.00 − $2.10</dd>
+  </dl>
+  <p class="note">No trades on October 6. One trade cannot establish an edge. In the product, the private notebook includes the executable rule and full ledger.</p>
+</dialog>
+<script>
+const byId = id => document.getElementById(id);
+let paused = false, submitted = false;
+function showView(index) {
+  ['inbox','journal','brief'].forEach((id, i) => byId(id).hidden = i !== index);
+  document.querySelectorAll('nav button').forEach((button, i) => button.setAttribute('aria-pressed', i === index));
+  window.scrollTo(0, 0);
+}
+function openReview() {
+  if (!paused && !submitted) byId('launch').showModal();
+}
+function openBook() {
+  byId('notebook').showModal();
+}
+function confirmRun() {
+  byId('launch').close();
+  if (!paused && !submitted) submitted = true;
+  render();
+}
+function render() {
+  byId('pause').textContent = paused ? 'Resume research' : 'Pause research';
+  byId('activity').textContent = paused ? 'Paused' : 'Active';
+  byId('activity').classList.toggle('wait', paused);
+  byId('count').textContent = (submitted ? 4 : 3) + ' of 6 variants';
+  byId('reserved').textContent = submitted ? '10 min' : '0 min';
+  byId('four').classList.toggle('used', submitted);
+  for (const id of ['state','journalState']) {
+    byId(id).textContent = submitted ? 'Running' : paused ? 'Paused' : 'Confirmation needed';
+    byId(id).classList.toggle('wait', !submitted);
+  }
+  byId('review').disabled = submitted || paused;
+  byId('review').textContent = submitted ? 'Trial launched' : 'Review launch →';
+  byId('feedback').textContent = paused
+    ? 'New launches are paused.' + (submitted ? ' Trial 04 is already running.' : ' Resume to review this launch.')
+    : submitted ? 'Trial 04 is running. Dot will record the result in the journal.'
+                : 'Dot needs your confirmation for this launch only.';
+}
+</script>
+</html>

@@ -1,5 +1,64 @@
 # trade-o-matic roadmap
 
+## Proposed milestone · Research with Dot on AWS
+
+**Give Dot a question and a budget. Get back a notebook you can rerun, or a clear account of why nothing qualified.** Keep tape-deck and Jupyter usable offline. Research ends at review. No broker access.
+
+[Try the UI mockup](docs/superpowers/specs/dot-research-preview.html) · [Architecture, MCP and Dot behavior](docs/superpowers/specs/2026-12-28-dot-research-design.md)
+
+Start with **Sprint 11**. All rows are proposals. Each builds on the previous row. Mark reviews the design before infrastructure work begins.
+
+### 1 · Walk through the design
+
+| Sprint | What Mark can do | Acceptance |
+| --- | --- | --- |
+| 11 · UI | Open Research in the Inbox with decisions and notebooks first. Inspect a discarded idea in the journal and pause a search. | Iterate on clickable mockups with Mark. Record the agreed flow, empty, blocked and error states, and final requirements. Preserve local coverage and SQL. |
+| 12 · Contracts | Trace one idea from an approved charter to a private notebook and independent verdict. | Agree on the diagram, MCP requests and responses, Dot’s decision rules and limits. Check workspace eligibility, data rights and estimated idle and per-run costs. Record open risks. |
+
+### 2 · Deploy hello world
+
+| Sprint | What Mark can do | Acceptance |
+| --- | --- | --- |
+| 13 · AWS and CI/CD | Sign in to a research sandbox and see “Hello, world” with the deployed revision. | Define everything in CDK or CloudFormation. A PR tests and synthesizes without AWS access. From reviewed main, deploy via GitHub Actions, deny anonymous access, smoke test, roll back and tear down. |
+| 14 · Dot connection | Ask Dot to read a greeting, launch a harmless test job and retrieve its result. | Verify OAuth, scopes, refresh and retry with Mark’s actual client. Test an explicit recurring task separately. Record which actions need confirmation. A repeat returns one job. No privileged tools appear. |
+
+**Mark’s fallback.** Dot stays in charge. If the client needs confirmation, Mark reviews the exact proposal and confirms that launch once. Test the assisted path too. If Dot cannot connect at all, record the integration blocker. Never report assisted runs as unattended.
+
+### 3 · Give Dot a research team
+
+Imagine giving Dot this assignment.
+
+> Find an intraday strategy that beats buy-and-hold after costs. Try up to 50 ideas and spend at most $20 on computing. Show me what you learned, even if nothing works.
+
+**You approve the plan and budget. Dot directs the research.** Codex agents invent indicators, write original Python strategies and build Jupyter notebooks. AWS runs the experiments. A separate researcher challenges the most promising results.
+
+| Sprint | What you can do |
+| --- | --- |
+| **15 · Choose the history** | Pick the stocks and dates Dot can study. See any gaps before you send a private copy to AWS. You can keep using tape-deck offline. |
+| **16 · Give Dot a mission** | Agree on what counts as success, how many ideas to try and how much to spend. Open the journal to see every attempt, what it cost and what’s left. Pause new work at any time. |
+| **17 · Run a backtest in AWS** | Start the teaching example and close your laptop. When you return, check the purchase and sale on the chart and verify the same $97.90 in simulated profit after fees. |
+| **18 · Open the notebook** | See how the strategy compared with buying and holding, how much you paid in fees and where it lost money. Pick any trade to inspect the code behind it, then rerun the study yourself. |
+| **19 · Let Dot lead the search** | Dot comes up with an idea, asks Codex to write it in Python and studies the results. It can refine the strategy or drop it and try another. Follow its reasoning in the journal and confirm individual launches in your Inbox when needed. |
+| **20 · Get a second opinion** | A researcher who didn’t develop the strategy reruns the exact code and tests it on dates the team never saw. Open the notebook and read what held up, what failed and what’s still uncertain. |
+| **21 · Get the weekly brief** | See what Dot tried, dropped and spent while you were away. Open promising notebooks from your Inbox or see why nothing qualified. You can stop all work, including experiments already running. |
+
+<details>
+<summary>How we’ll verify each sprint</summary>
+
+| Sprint | Acceptance |
+| --- | --- |
+| 15 | Export synthetic history to private S3. Compare local and DuckDB reads, including decimals, publication times, a short day and a gap. A correction creates a new version. |
+| 16 | The UI and MCP show the same history. Two requests cannot spend the last slot twice. Reject unapproved, paused and over-budget work. Recover interrupted reservations. |
+| 17 | An isolated Fargate job reproduces the [teaching run](#sprint-9) with one purchase, one sale, $2.10 in costs and $97.90 net. Cancel and time out jobs and reconcile usage. |
+| 18 | Rerun in a clean kernel. Match the notebook, HTML and CSV to the original fills and totals. Compare successive test periods and higher costs. Preserve idle and losing runs. |
+| 19 | Demonstrate Dot delegating an original indicator and strategy to Codex. Run the saved Python version in isolation. Show a refinement, an abandoned idea, a rejected duplicate, a failure and a restart. Stop at the limit. Freeze a qualifying version or report no candidate. |
+| 20 | Only the independent reviewer can access reserved dates. A revised strategy needs fresh data. Record the verdict and limits. Only Mark can request a separate engineering plan. |
+| 21 | Run a cycle with the laptop offline. Deliver a brief even for a missed session, pending review or no candidate. Verify spending, emergency stop and recovery from the README. |
+
+**Release check.** Label synthetic examples separately from results on real market data. Before real research, close the [provider check](#sprint-7), verify cloud storage and sharing rights, then run one approved study within budget. Say which runs needed your help and which ran unattended. A well-documented negative result counts as success.
+
+</details>
+
 ## Completed milestone · Comparable notebook results
 
 **See the bottom line first and trace any trade.** Sprint 10 adds a shared performance report to the Sprint 9 simulator. The notebook is the primary research artifact.
