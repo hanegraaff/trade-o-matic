@@ -1,5 +1,7 @@
 # trade-o-matic
 
+[Proposed AWS research workflow](ROADMAP.md#proposed-milestone--research-with-dot-on-aws) · [Design and clickable preview](docs/superpowers/specs/2026-12-28-dot-research-design.md)
+
 ## tape-deck
 
 **Choose the history you want. Let tape-deck work out what to fetch.**

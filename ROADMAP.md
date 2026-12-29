@@ -1,5 +1,43 @@
 # trade-o-matic roadmap
 
+## Proposed milestone · Research with Dot on AWS
+
+**Give Dot a question and a budget. Get back a notebook you can rerun, or a clear account of why nothing qualified.** Keep tape-deck and Jupyter usable offline. Research ends at review. No broker access.
+
+[Try the UI mockup](docs/superpowers/specs/dot-research-preview.html) · [Architecture, MCP and Dot behavior](docs/superpowers/specs/2026-12-28-dot-research-design.md)
+
+Start with **Sprint 11**. All rows are proposals. Each builds on the previous row. Mark reviews the design before infrastructure work begins.
+
+### 1 · Walk through the design
+
+| Sprint | What Mark can do | Acceptance |
+| --- | --- | --- |
+| 11 · UI | Open Research in the Inbox with decisions and notebooks first. Inspect a discarded idea in the journal and pause a search. | Iterate on clickable mockups with Mark. Record the agreed flow, empty, blocked and error states, and final requirements. Preserve local coverage and SQL. |
+| 12 · Contracts | Trace one idea from an approved charter to a private notebook and independent verdict. | Agree on the diagram, MCP requests and responses, Dot’s decision rules and limits. Check workspace eligibility, data rights and estimated idle and per-run costs. Record open risks. |
+
+### 2 · Deploy hello world
+
+| Sprint | What Mark can do | Acceptance |
+| --- | --- | --- |
+| 13 · AWS and CI/CD | Sign in to a research sandbox and see “Hello, world” with the deployed revision. | Define everything in CDK or CloudFormation. A PR tests and synthesizes without AWS access. From reviewed main, deploy via GitHub Actions, deny anonymous access, smoke test, roll back and tear down. |
+| 14 · Dot connection | Ask Dot to read a greeting, launch a harmless test job and retrieve its result. | Verify OAuth, scopes, refresh and retry with Mark’s actual client. Test an explicit recurring task separately. Record which actions need confirmation. A repeat returns one job. No privileged tools appear. |
+
+**Mark’s fallback.** Dot stays in charge. If the client needs confirmation, Mark reviews the exact proposal and confirms that launch once. Test the assisted path too. If Dot cannot connect at all, record the integration blocker. Never report assisted runs as unattended.
+
+### 3 · Deliver the research workflow
+
+| Sprint | What Mark can do | Acceptance |
+| --- | --- | --- |
+| 15 · History | Select a saved range and see exactly which snapshot AWS can use. | Export synthetic history to private S3. Compare local and DuckDB reads, including decimals, publication times, a short day and a gap. A correction creates a new version. |
+| 16 · Charter and journal | Approve scope and limits, pause new work and see every attempt. | The UI and MCP read the same history. Two simultaneous requests cannot spend the last slot twice. Reject unapproved, paused and over-budget work. Recover interrupted reservations. |
+| 17 · First replay | Submit a backtest, leave the page and return to its result. | An on-demand Fargate job reproduces the [teaching run](#sprint-9) including both fills, $2.10 costs and $97.90 net. Cancel and time out a job, reconcile usage and verify isolation. |
+| 18 · Notebook | Rerun a study and trace any trade back to its inputs. | From a clean kernel, reconcile fills and net results with the private notebook, HTML and CSV. Show the benchmark, walk-forward results and cost stress. Preserve idle and losing runs. |
+| 19 · Discovery | Give Dot an objective and see why it tried, refined or dropped each idea. | Demonstrate distinct original rules, a rejected duplicate, a failed attempt and a restart. Stop at the limit. With confirmation data sealed, freeze a qualifying revision or report no candidate. |
+| 20 · Independent review | Inspect a nomination with its notebook, trial history and verdict. | A fresh validator reproduces the frozen version. Deny researcher access to reserved data. A changed version cannot reuse a spent holdout. Only Mark can request a separate engineering plan. |
+| 21 · Weekly operation | Read a private weekly digest, follow a promising result and stop all work. | Run a cycle on exported data with the laptop offline. Deliver a brief even for a missed session, pending review or no candidate. Verify spend accounting, emergency stop and recovery from the README. |
+
+**Release check.** Use fixtures throughout. Before real research, close the [provider check](#sprint-7), verify cloud retention and permitted sharing, then run one approved, bounded objective on authorized history. Report synthetic, assisted and unattended results separately. Profitability is never a shipping criterion.
+
 ## Completed milestone · Comparable notebook results
 
 **See the bottom line first and trace any trade.** Sprint 10 adds a shared performance report to the Sprint 9 simulator. The notebook is the primary research artifact.
